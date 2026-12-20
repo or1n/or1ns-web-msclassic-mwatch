@@ -55,7 +55,7 @@ Be honest about what this is: software-injected input is visible to the game (Wi
 
 - C# on .NET 10, WinUI 3 (Windows App SDK 1.8) with Mica, unpackaged and self-contained.
 - MVVM with CommunityToolkit.Mvvm (partial properties, relay commands), System.Text.Json source generation, `LibraryImport` for Windows calls.
-- Live link: one Server-Sent Events stream from the hub (`/api/buffwatch/events`) for page state, start-key arming and alerts. The page receives commands and key presses over the same kind of stream.
+- Live link: one Server-Sent Events stream from the hub (`/api/mwatch/events`) for page state, start-key arming and alerts. The page receives commands and key presses over the same kind of stream.
 - Tray icon from H.NotifyIcon, with a native menu at the pointer.
 
 | File | What |

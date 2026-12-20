@@ -24,7 +24,7 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBar);
-        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "bwatcher.ico"));
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "mwatch.ico"));
         // a fixed size from the content: the Windows display scale times the app scale (title bar slider); not resizable
         _dpi = Win32.GetDpiForWindow(_hwnd) / 96.0; if (_dpi <= 0) _dpi = 1;
         if (AppWindow.Presenter is OverlappedPresenter p) { p.IsResizable = false; p.IsMaximizable = false; }
@@ -38,7 +38,7 @@ public sealed partial class MainWindow : Window
         // tray icon with a native menu at the pointer
         var menu = new Cmd(ShowMenu);
         _tray = new TaskbarIcon { ToolTipText = "MWatch", NoLeftClickDelay = true, LeftClickCommand = new Cmd(ShowWindow), RightClickCommand = menu };
-        var ico = Path.Combine(AppContext.BaseDirectory, "Assets", "bwatcher.ico");
+        var ico = Path.Combine(AppContext.BaseDirectory, "Assets", "mwatch.ico");
         if (File.Exists(ico)) _tray.Icon = new System.Drawing.Icon(ico);
         _tray.ForceCreate();
 

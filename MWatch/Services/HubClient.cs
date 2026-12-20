@@ -37,7 +37,7 @@ public sealed class HubClient : IAsyncDisposable
         {
             try
             {
-                using var req = new HttpRequestMessage(HttpMethod.Get, "api/buffwatch/events?for=app");
+                using var req = new HttpRequestMessage(HttpMethod.Get, "api/mwatch/events?for=app");
                 req.Headers.Accept.ParseAdd("text/event-stream");
                 using var res = await _stream.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
                 res.EnsureSuccessStatusCode();
@@ -119,10 +119,10 @@ public sealed class HubClient : IAsyncDisposable
     }
 
     public Task<bool> CommandAsync(string cmd, int? i = null) =>
-        PostAsync("api/buffwatch/command", i is null ? $"{{\"cmd\":\"{cmd}\"}}" : $"{{\"cmd\":\"{cmd}\",\"i\":{i}}}");
-    public Task<bool> PressAsync() => PostAsync("api/buffwatch/press", "{}");
+        PostAsync("api/mwatch/command", i is null ? $"{{\"cmd\":\"{cmd}\"}}" : $"{{\"cmd\":\"{cmd}\",\"i\":{i}}}");
+    public Task<bool> PressAsync() => PostAsync("api/mwatch/press", "{}");
     public Task<bool> TestAlertAsync() => PostAsync("api/overlay/alert", "{\"text\":\"Recast Test\"}");
-    public Task<bool> OpenFolderAsync(string? session) => PostAsync("api/buffwatch/open", $"{{\"session\":\"{JsonEncodedText.Encode(session ?? "")}\"}}");
+    public Task<bool> OpenFolderAsync(string? session) => PostAsync("api/mwatch/open", $"{{\"session\":\"{JsonEncodedText.Encode(session ?? "")}\"}}");
 
     public async Task<OverlayDesign?> DesignAsync()
     {
