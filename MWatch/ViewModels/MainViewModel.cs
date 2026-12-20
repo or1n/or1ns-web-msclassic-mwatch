@@ -1,0 +1,254 @@
+using System.Collections.ObjectModel;
+using MWatch.Services;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Dispatching;
+
+namespace MWatch.ViewModels;
+
+/// <summary>One buff as the web app reports it.</summary>
+public sealed partial class BuffRow : ObservableObject
+{
+    public int Index { get; init; }
+    [ObservableProperty] public partial string Name { get; set; } = "";
+    [ObservableProperty] public partial string Status { get; set; } = "";
+    [ObservableProperty] public partial string Recorded { get; set; } = "";
+    [ObservableProperty] public partial string Tone { get; set; } = "grey";   // on | grey | gone
+    // the buff's real icon (the game's sprite from the hub or meowdb), not a captured picture
+    [ObservableProperty] public partial Microsoft.UI.Xaml.Media.ImageSource? Icon { get; set; }
+    public string? IconUrl { get; set; }
+}
+
+/// <summary>Everything the window shows. The web app is the source of truth; this mirrors it and sends commands back.</summary>
+public sealed partial class MainViewModel : ObservableObject
+{
+    private readonly HubClient _hub;
+    private readonly AlertOverlay _overlay;
+    private readonly AppSettings _settings;
+    private readonly DispatcherQueue _ui;
+    private readonly DispatcherQueueTimer _clock;
+    private DateTime _lastState = DateTime.MinValue;
+    private string _session = "";
+    private string _key = "";
+    private int _recSecs;
+
+    public ObservableCollection<BuffRow> Buffs { get; } = [];
+    public KeyWatcher? Keys { get; set; }
+
+    [ObservableProperty] public partial bool HubOk { get; set; }
+    [ObservableProperty] public partial string HubText { get; set; } = "Connecting…";
+    [ObservableProperty] public partial bool PageOk { get; set; }
+    [ObservableProperty] public partial string PageText { get; set; } = "Waiting for the page";
+    [ObservableProperty] public partial bool GameOk { get; set; }
+    [ObservableProperty] public partial string GameText { get; set; } = "Looking…";
+    [ObservableProperty] public partial bool KeyOk { get; set; }
+    [ObservableProperty] public partial string KeyText { get; set; } = "None set";
+    [ObservableProperty] public partial string Count { get; set; } = "";
+    [ObservableProperty] public partial string RecTitle { get; set; } = "Not recording";
+    [ObservableProperty] public partial string RecDetail { get; set; } = "";
+    [ObservableProperty] public partial double RecProgress { get; set; }
+    [ObservableProperty] public partial bool RecBusy { get; set; }
+    [ObservableProperty] public partial bool RecArmed { get; set; }
+    [ObservableProperty] public partial string StopLabel { get; set; } = "Stop";
+    [ObservableProperty] public partial string CfgText { get; set; } = "";
+    [ObservableProperty] public partial bool NeedsSharing { get; set; } = true;
+    // the page is open (only sharing is missing): then do not offer to open it again
+    [ObservableProperty] public partial bool PageClosed { get; set; } = true;
+    [ObservableProperty] public partial string SetupMessage { get; set; } = "Open the Maple Watch page and share the MapleStory window to start.";
+    [ObservableProperty] public partial BuffRow? Selected { get; set; }
+    [ObservableProperty] public partial string WindowTitle { get; set; } = "MapleStory";
+    [ObservableProperty] public partial bool OverlayOn { get; set; }
+    [ObservableProperty] public partial bool VitalsOn { get; set; }
+    private readonly VitalsOverlay _vitals;
+    partial void OnVitalsOnChanged(bool value) { if (_loading) return; _settings.VitalsOn = value; _settings.Save(); _vitals.Enabled = value; }
+    [ObservableProperty] public partial bool CloseToTray { get; set; }
+    [ObservableProperty] public partial bool StartWithWindows { get; set; }
+    [ObservableProperty] public partial string LastAlert { get; set; } = "";
+    [ObservableProperty] public partial int ThemeIndex { get; set; }
+    [ObservableProperty] public partial double ZoomPct { get; set; } = 100;
+    [ObservableProperty] public partial bool MapleCursorOn { get; set; } = true;
+    partial void OnMapleCursorOnChanged(bool value) { if (_loading) return; _settings.MapleCursor = value; _settings.Save(); LookChanged?.Invoke(); }
+    /// <summary>The window applies theme and zoom when these change.</summary>
+    public event Action? LookChanged;
+    public int Theme => ThemeIndex;
+    public double ZoomFactor => Math.Clamp(ZoomPct, 70, 160) / 100.0;
+    public string ZoomText => $"{Math.Round(ZoomPct)} %";
+    /// <summary>Set by the window: whether the app shows dark now (also when it follows Windows).</summary>
+    public bool IsDark { get; set; }
+    public string ThemeGlyph => IsDark ? "" : "";
+    public string ThemeText => IsDark ? "Switch to light" : "Switch to dark";
+    public void ToggleTheme() { ThemeIndex = IsDark ? 1 : 2; }
+    public void RefreshThemeIcon() { OnPropertyChanged(nameof(ThemeGlyph)); OnPropertyChanged(nameof(ThemeText)); }
+    partial void OnThemeIndexChanged(int value) { if (_loading) return; _settings.Theme = value; _settings.Save(); LookChanged?.Invoke(); }
+    partial void OnZoomPctChanged(double value) { OnPropertyChanged(nameof(ZoomText)); if (_loading) return; _settings.Zoom = (int)Math.Round(value); _settings.Save(); LookChanged?.Invoke(); }
+
+    // ---- key sending (W3): off by default, per-rule allow list, rate limit, visible log, panic key Ctrl+Shift+Pause ----
+    public KeySender Keys2 { get; } = new();
+    [ObservableProperty] public partial bool KeySendOn { get; set; }
+    [ObservableProperty] public partial string KeyRulesText { get; set; } = "";
+    [ObservableProperty] public partial string KeyLog { get; set; } = "No key requests yet.";
+    private static HashSet<string> ParseRules(string t) => t.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
+    partial void OnKeySendOnChanged(bool value) { Keys2.ClearPanic(); Keys2.Enabled = value; if (_loading) return; _settings.KeySendOn = value; _settings.Save(); }
+    partial void OnKeyRulesTextChanged(string value) { Keys2.AllowedRules = ParseRules(value); if (_loading) return; _settings.KeyRules = value; _settings.Save(); }
+
+    private bool _loading = true;
+
+    public MainViewModel(HubClient hub, AlertOverlay overlay, VitalsOverlay vitals, AppSettings settings)
+    {
+        _hub = hub; _overlay = overlay; _vitals = vitals; _settings = settings;
+        VitalsOn = settings.VitalsOn; vitals.Enabled = VitalsOn;
+        _ui = DispatcherQueue.GetForCurrentThread();
+        WindowTitle = settings.WindowTitle; OverlayOn = settings.OverlayOn; CloseToTray = settings.CloseToTray;
+        StartWithWindows = AppSettings.StartWithWindows;
+        MapleCursorOn = settings.MapleCursor;
+        ThemeIndex = Math.Clamp(settings.Theme, 0, 2); ZoomPct = Math.Clamp(settings.Zoom, 70, 160);
+        _overlay.GameTitle = WindowTitle; _overlay.Enabled = OverlayOn;
+        KeyRulesText = settings.KeyRules; Keys2.GameTitle = WindowTitle; KeySendOn = settings.KeySendOn;
+        Keys2.Logged += () => _ui.TryEnqueue(() => KeyLog = string.Join("\n", Keys2.Log.Take(8)));
+        Keys2.PanicStopped += () => _ui.TryEnqueue(() => { KeySendOn = false; _settings.KeySendOn = false; _settings.Save(); });
+        hub.KeyAsked += k => Task.Run(() => Keys2.Request(k.Rule ?? "", k.Key ?? ""));
+        var panic = _ui.CreateTimer(); panic.Interval = TimeSpan.FromMilliseconds(100); panic.Tick += (_, _) => Keys2.PollPanic(); panic.Start();
+        _loading = false;
+
+        hub.Connected += on => _ui.TryEnqueue(() => { HubOk = on; HubText = on ? "Connected · " + HubClient.Base.Authority : "Not running: start the MSClassic tray"; if (on) { _ = LoadDesignAsync(); _ = Task.Run(Services.Icons.WarmAllSkillsAsync); } });
+        hub.State += s => _ui.TryEnqueue(() => Apply(s));
+        hub.Arm += a => _ui.TryEnqueue(() => ApplyArm(a));
+        hub.Design += d => _overlay.SetDesign(d);
+        hub.Live += lv => _overlay.Live(lv);
+        // alerts go straight to the overlay thread from the stream (not through the window's queue, which can be busy); only the label waits for the window
+        hub.Alert += al => { if (al.Clear) { _overlay.Hide(al.Buff); return; } if (string.IsNullOrEmpty(al.Text)) return; _overlay.Show(al.Text!, al.Buff, al.Icon, al.Key, al.Hold); _ui.TryEnqueue(() => LastAlert = al.Text); };
+
+        _clock = _ui.CreateTimer();
+        _clock.Interval = TimeSpan.FromMilliseconds(500);
+        _clock.Tick += (_, _) => { Tick(); if (++_elevCheck % 10 == 1) CheckElevation(); };
+        _clock.Start();
+    }
+
+    private async Task LoadDesignAsync() => _overlay.SetDesign(await _hub.DesignAsync());
+
+    private void Tick()
+    {
+        bool page = HubOk && (DateTime.UtcNow - _lastState).TotalSeconds < 6;
+        PageClosed = !page;
+        if (!page) { PageOk = false; PageText = HubOk ? "Not open" : "-"; NeedsSharing = true; SetupMessage = HubOk ? "Open the Maple Watch page and share the MapleStory window to start." : "The hub is not running. Start the MSClassic tray."; }
+        GameOk = _overlay.GameFound;
+        GameText = !GameOk ? $"No window with \"{WindowTitle}\"" : OverlayOn ? "Found · alerts shown over it" : "Found · overlay off";
+    }
+
+    private void Apply(PageState s)
+    {
+        _lastState = DateTime.UtcNow;
+        PageClosed = false;
+        PageOk = s.Sharing;
+        PageText = s.Sharing ? $"Watching · preset {s.Preset}" : "Open, not sharing the game";
+        NeedsSharing = !s.Sharing;
+        if (!s.Sharing) SetupMessage = "The Maple Watch page is open. Press \"Share the MapleStory window\" there.";
+        Count = s.Count ?? "";
+
+        if (s.Buffs is { } bl) Services.Icons.Warm(bl.Select(b => string.IsNullOrEmpty(b.Icon) || b.Icon.StartsWith("data:") ? b.Icon : Services.HubClient.Origin + "/api/icon?src=" + Uri.EscapeDataString(b.Icon)));
+        _key = s.Cfg?.Key ?? "";
+        _overlay.Key = _key switch { "" => "your key", " " => "Space", _ => _key };
+        _recSecs = s.Cfg?.Secs ?? 0;
+        CfgText = s.Cfg is null ? "" : $"Start key {(_key.Length > 0 ? KeyLabel(_key) : "none (starts at once)")} · {s.Cfg.Secs} s · a picture every {s.Cfg.Every} ms";
+        ApplyArm(s.Arm ?? new ArmInfo(_key, false));
+
+        // buffs, updated in place so the selection and scroll position stay
+        var list = s.Buffs ?? [];
+        while (Buffs.Count > list.Count) Buffs.RemoveAt(Buffs.Count - 1);
+        for (int k = 0; k < list.Count; k++)
+        {
+            var b = list[k];
+            if (k >= Buffs.Count || Buffs[k].Index != b.I) { if (k < Buffs.Count) Buffs.RemoveAt(k); Buffs.Insert(k, new BuffRow { Index = b.I }); }
+            var row = Buffs[k];
+            row.Name = b.Name; row.Status = b.Status ?? ""; row.Tone = b.Cls ?? "grey";
+            var url = string.IsNullOrEmpty(b.Icon) ? null : b.Icon.StartsWith("/") ? new Uri(HubClient.Base, b.Icon.TrimStart('/')).ToString() : b.Icon;
+            if (url != row.IconUrl) { row.IconUrl = url; try { row.Icon = url is null ? null : new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(url)); } catch { row.Icon = null; } }
+            row.Recorded = (b.Duration > 0 ? (b.Duration >= 60 ? $"{b.Duration / 60} min{(b.Duration % 60 > 0 ? $" {b.Duration % 60} s" : "")}" : $"{b.Duration} s") : b.Learned ? "Not recorded" : "Picture not learned") + (string.IsNullOrEmpty(b.Hotkey) ? "" : $" · hotkey {KeyLabel(b.Hotkey)}");
+        }
+        Selected ??= Buffs.FirstOrDefault();
+
+        if (s.Rec is { } r)
+        {
+            _session = r.Session ?? "";
+            RecBusy = true; RecArmed = r.Armed; StopLabel = r.Armed ? "Cancel" : "Stop";
+            RecTitle = r.Armed ? $"{r.Name}: armed" : $"Recording {r.Name}";
+            RecDetail = r.Armed ? $"Press {KeyLabel(_key)} when you cast it (in the game or on the page)." : $"{r.Secs} s · {r.Frames} pictures";
+            RecProgress = !r.Armed && _recSecs > 0 ? Math.Min(100, r.Secs * 100.0 / _recSecs) : 0;
+        }
+        else if (s.Review is { } v)
+        {
+            _session = v.Session ?? "";
+            RecBusy = false; RecArmed = false; RecProgress = 0;
+            RecTitle = $"{v.Name}: ready for review";
+            RecDetail = $"{v.Kept} of {v.Frames} pictures kept. Review and save on the Maple Watch page.";
+        }
+        else
+        {
+            RecBusy = false; RecArmed = false; RecProgress = 0;
+            RecTitle = "Not recording";
+            RecDetail = s.Sharing ? "Pick a buff and press Record." : "Share the game on the Maple Watch page first.";
+        }
+        RecordCommand.NotifyCanExecuteChanged(); StopCommand.NotifyCanExecuteChanged();
+    }
+
+    private void ApplyArm(ArmInfo a)
+    {
+        int vk = a.Armed ? KeyWatcher.ToVk(a.Key) : 0;
+        if (Keys is not null) Keys.WatchVk = vk;
+        bool listening = Keys?.Active == true;
+        KeyOk = a.Armed && vk != 0 && listening;
+        KeyText = a.Armed ? (!listening ? "Keyboard not available" : vk != 0 ? $"{KeyLabel(a.Key)} · listening" : $"{a.Key}: unknown key") : "Only used while recording";
+        KeyOk = KeyOk || !a.Armed;
+    }
+
+    private static string KeyLabel(string k) => k == " " ? "Space" : k;
+
+    /// <summary>The start key went down while armed: tell the page through the hub.</summary>
+    public void OnStartKey() => _ = _hub.PressAsync();
+
+    private bool CanRecord() => PageOk && !RecBusy && Selected is not null;
+    [RelayCommand(CanExecute = nameof(CanRecord))] private Task Record() => _hub.CommandAsync("record", Selected!.Index);
+    private bool CanStop() => RecBusy;
+    [RelayCommand(CanExecute = nameof(CanStop))] private Task Stop() => _hub.CommandAsync(RecArmed ? "cancel" : "stop");
+    [RelayCommand] private Task TestAlert() => _hub.TestAlertAsync();
+
+    // ---- key presses into a game that runs as administrator ----
+    // Windows does not show the key presses of a program with higher rights to programs with lower rights. MapleStory runs as
+    // administrator, so MWatch must too, to read (never send) your start key. Nothing else changes.
+    private int _elevCheck;
+    [ObservableProperty] public partial bool NeedsElevation { get; set; }
+    public static bool IsElevated { get; } = new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+    private void CheckElevation()
+    {
+        if (IsElevated) { NeedsElevation = false; return; }
+        bool locked = false;
+        foreach (var p in System.Diagnostics.Process.GetProcesses())
+        {
+            try { if (!p.MainWindowTitle.Contains(WindowTitle, StringComparison.OrdinalIgnoreCase) || WindowTitle.Length == 0) continue; locked = string.IsNullOrEmpty(p.MainModule?.FileName); }
+            catch { locked = true; }
+            finally { p.Dispose(); }
+            if (locked) break;
+        }
+        NeedsElevation = locked;
+    }
+    [RelayCommand]
+    private static void RestartElevated()
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!, "--elevated") { UseShellExecute = true, Verb = "runas" });
+            Application.Current.Exit();
+        }
+        catch (System.ComponentModel.Win32Exception) { /* the user said No to the Windows prompt */ }
+    }
+    [RelayCommand] private Task OpenRecordings() => _hub.OpenFolderAsync(_session);
+    [RelayCommand] private static void OpenPage() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(new Uri(HubClient.Base, "hub/maple-watch.html").ToString()) { UseShellExecute = true });
+    [RelayCommand] private static void OpenDesigner() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(new Uri(HubClient.Base, "hub/overlay.html").ToString()) { UseShellExecute = true });
+
+    partial void OnSelectedChanged(BuffRow? value) => RecordCommand.NotifyCanExecuteChanged();
+    partial void OnPageOkChanged(bool value) => RecordCommand.NotifyCanExecuteChanged();
+    partial void OnWindowTitleChanged(string value) { if (_loading) return; _settings.WindowTitle = value.Trim(); _settings.Save(); _overlay.GameTitle = _settings.WindowTitle; Keys2.GameTitle = _settings.WindowTitle; _vitals.GameTitle = _settings.WindowTitle; _vitals.ResetGame(); _overlay.ResetGame(); }
+    partial void OnOverlayOnChanged(bool value) { if (_loading) return; _settings.OverlayOn = value; _settings.Save(); _overlay.Enabled = value; }
+    partial void OnCloseToTrayChanged(bool value) { if (_loading) return; _settings.CloseToTray = value; _settings.Save(); }
+    partial void OnStartWithWindowsChanged(bool value) { if (!_loading) AppSettings.StartWithWindows = value; }
+}

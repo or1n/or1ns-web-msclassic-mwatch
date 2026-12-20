@@ -1,0 +1,144 @@
+{
+ "$description": "Single source of the MapleStory look (MSClassic web apps, MWatch, overlay, Chrome extension). Generated into CSS, extension CSS, XAML and C# by scripts/build-tokens.mjs. Personal and Monoframe apps do not use it.",
+ "color": {
+  "bg": {
+   "dark": "#151718",
+   "light": "#f3e7cf"
+  },
+  "bg-2": {
+   "dark": "#1b1d1e",
+   "light": "#ead9b8"
+  },
+  "surface": {
+   "dark": "#202325",
+   "light": "#fffaf0"
+  },
+  "surface-2": {
+   "dark": "#292d30",
+   "light": "#fbefd6"
+  },
+  "line": {
+   "dark": "#2c394d",
+   "light": "#d9b98a"
+  },
+  "ink": {
+   "dark": "#e6e3de",
+   "light": "#3b2410"
+  },
+  "ink-muted": {
+   "dark": "#9b968f",
+   "light": "#7a5d3c"
+  },
+  "accent": {
+   "dark": "#f0952e",
+   "light": "#e0761f"
+  },
+  "accent-ink": {
+   "dark": "#1a1206",
+   "light": "#1a1206"
+  },
+  "link": {
+   "dark": "#ffc47a",
+   "light": "#a8531a"
+  },
+  "good": {
+   "dark": "#7ee787",
+   "light": "#2f7a3b"
+  },
+  "warn": {
+   "dark": "#e3b341",
+   "light": "#6b592f"
+  },
+  "bad": {
+   "dark": "#ff8b82",
+   "light": "#b53a2a"
+  },
+  "info": {
+   "dark": "#79c0ff",
+   "light": "#1d64b5"
+  },
+  "gold": {
+   "dark": "#f7c657",
+   "light": "#c99412"
+  },
+  "head-1": {
+   "dark": "#d9811f",
+   "light": "#f59a3c"
+  },
+  "head-2": {
+   "dark": "#a85a12",
+   "light": "#d9661a"
+  },
+  "head-ink": {
+   "dark": "#fff6e8",
+   "light": "#ffffff"
+  },
+  "frame": {
+   "dark": "#4a3520",
+   "light": "#8a5526"
+  },
+  "hp": {
+   "dark": "#ff8b82",
+   "light": "#c42b2b"
+  },
+  "mp": {
+   "dark": "#79c0ff",
+   "light": "#1d64b5"
+  }
+ },
+ "overlay": {
+  "cream": "#d8c88f",
+  "gold": "#ffd84a",
+  "ink": "#0a0d17",
+  "panel-top": "#3a4a6b",
+  "panel-bottom": "#18203a",
+  "panel-edge": "#0d1220",
+  "frame-inner": "#6a5a34",
+  "rim": "#8f7e52",
+  "hp": [
+   "#ffb0a0",
+   "#f0483c",
+   "#c22420",
+   "#7e1212"
+  ],
+  "mp": [
+   "#c4ecff",
+   "#4aa6f0",
+   "#2a6ccc",
+   "#153d8a"
+  ],
+  "xp": [
+   "#fff8b8",
+   "#f6cf30",
+   "#d19a12",
+   "#8c600a"
+  ]
+ },
+ "status": {
+  "good": "#3fb97a",
+  "bad": "#e5484d",
+  "idle": "#8a8f98"
+ },
+ "size": {
+  "radius": 0,
+  "border": 1,
+  "focus": 2,
+  "space-1": 4,
+  "space-2": 8,
+  "space-3": 12,
+  "space-4": 16,
+  "space-5": 24,
+  "space-6": 32,
+  "control-h": 24
+ },
+ "motion": {
+  "dur-press": "70ms",
+  "dur-hover": "140ms",
+  "dur-enter": "200ms",
+  "ease": "cubic-bezier(0.4, 0, 0.2, 1)"
+ },
+ "font": {
+  "ui": "\"Segoe UI Variable\", \"Segoe UI\", system-ui, -apple-system, Roboto, sans-serif",
+  "mono": "\"Cascadia Mono\", Consolas, ui-monospace, monospace"
+ }
+}
