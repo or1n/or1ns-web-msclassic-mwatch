@@ -49,16 +49,19 @@ public partial class App : Application
         else _window.AppWindow.Hide();
     }
 
-    /// <summary>bwatcher:// links (the "Open MWatch" button on the Maple Watch page) start or show this app. Current user only.</summary>
+    /// <summary>mwatch:// links (and bwatcher://, the old name, kept for one release) (the "Open MWatch" button on the Maple Watch page) start or show this app. Current user only.</summary>
     private static void RegisterLink()
     {
         try
         {
             var exe = Environment.ProcessPath; if (exe is null) return;
-            using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\bwatcher");
-            k.SetValue("", "URL:MWatch"); k.SetValue("URL Protocol", "");
-            using var c = k.CreateSubKey(@"shell\open\command");
-            c.SetValue("", $"\"{exe}\" \"%1\"");
+            foreach (var scheme in new[] { "mwatch", "bwatcher" })
+            {
+                using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + scheme);
+                k.SetValue("", "URL:MWatch"); k.SetValue("URL Protocol", "");
+                using var c = k.CreateSubKey(@"shell\open\command");
+                c.SetValue("", $"\"{exe}\" \"%1\"");
+            }
         }
         catch { }
     }

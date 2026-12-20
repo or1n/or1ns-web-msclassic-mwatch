@@ -18,7 +18,7 @@ New-Item -ItemType Directory -Force $dest | Out-Null
 Copy-Item "$out\*" $dest -Recurse -Force
 $sh = New-Object -ComObject WScript.Shell
 $l = $sh.CreateShortcut((Join-Path ([Environment]::GetFolderPath("Programs")) "MWatch.lnk"))
-$l.TargetPath = Join-Path $dest "MWatch.exe"; $l.WorkingDirectory = $dest; $l.IconLocation = Join-Path $dest "Assets\bwatcher.ico"
+$l.TargetPath = Join-Path $dest "MWatch.exe"; $l.WorkingDirectory = $dest; $l.IconLocation = Join-Path $dest "Assets\mwatch.ico"
 $l.Description = "MWatch: companion window for Maple Watch"; $l.Save()
 Start-Process (Join-Path $dest "MWatch.exe")
 "Installed and started: $dest\MWatch.exe (Start menu: MWatch)"
