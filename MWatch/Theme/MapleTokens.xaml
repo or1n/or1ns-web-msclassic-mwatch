@@ -6,7 +6,7 @@
     <SolidColorBrush x:Key="MsBg2Brush" Color="#1B1D1E" />
     <SolidColorBrush x:Key="MsSurfaceBrush" Color="#202325" />
     <SolidColorBrush x:Key="MsSurface2Brush" Color="#292D30" />
-    <SolidColorBrush x:Key="MsLineBrush" Color="#2C394D" />
+    <SolidColorBrush x:Key="MsLineBrush" Color="#363A3E" />
     <SolidColorBrush x:Key="MsInkBrush" Color="#E6E3DE" />
     <SolidColorBrush x:Key="MsInkMutedBrush" Color="#9B968F" />
     <SolidColorBrush x:Key="MsAccentBrush" Color="#F0952E" />
@@ -31,7 +31,7 @@
     <SolidColorBrush x:Key="MsSurface2Brush" Color="#FBEFD6" />
     <SolidColorBrush x:Key="MsLineBrush" Color="#D9B98A" />
     <SolidColorBrush x:Key="MsInkBrush" Color="#3B2410" />
-    <SolidColorBrush x:Key="MsInkMutedBrush" Color="#7A5D3C" />
+    <SolidColorBrush x:Key="MsInkMutedBrush" Color="#6B4F2F" />
     <SolidColorBrush x:Key="MsAccentBrush" Color="#E0761F" />
     <SolidColorBrush x:Key="MsAccentInkBrush" Color="#1A1206" />
     <SolidColorBrush x:Key="MsLinkBrush" Color="#A8531A" />
