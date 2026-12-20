@@ -1,0 +1,271 @@
+using System.Runtime.InteropServices;
+
+namespace MWatch.Services;
+
+/// <summary>
+/// MWatch's own see-through, click-through window laid over the game's client area, on its own thread. It draws the alert with
+/// per-pixel transparency (smooth outlines and glows), using AlertRender, the same steps as the Alert design tab's preview.
+/// It never takes focus, never receives clicks and does not touch the game.
+/// </summary>
+public sealed class AlertOverlay : IDisposable
+{
+    private const uint WM_SHOW = Win32.WM_APP + 1, WM_STOP = Win32.WM_APP + 2, WM_LIVE = Win32.WM_APP + 3, WM_SHOW_END = Win32.WM_APP + 4;
+    private const int TIMER_FRAME = 1, TIMER_FOLLOW = 2;
+
+    private readonly Thread _thread;
+    private readonly Win32.WndProc _proc;
+    private IntPtr _hwnd, _game;
+    private volatile string _buff = "";
+    private volatile OverlayDesign _design = new();
+    private volatile OverlayDesign? _liveDesign;
+    private volatile string _liveBuff = "Haste", _liveKey = "";
+    private long _shownAt, _liveSince;
+    private bool _visible, _cleared = true;
+    private int _w, _h, _gx, _gy;
+
+    public string GameTitle { get; set; } = "MapleStory";
+    public bool Enabled { get; set; } = true;
+    public bool GameFound { get; private set; }
+    /// <summary>The start key shown for {key}.</summary>
+    public string Key { get; set; } = "";
+
+    public AlertOverlay()
+    {
+        _proc = WndProc;
+        _thread = new Thread(Run) { IsBackground = true, Name = "MWatch overlay" };
+        _thread.SetApartmentState(ApartmentState.STA);
+        _thread.Start();
+    }
+
+    public void SetDesign(OverlayDesign? d) { if (d is not null) _design = d.Upgraded(); }
+
+    /// <summary>Shows an alert. The page sends "Recast Haste"; the buff name goes into {buff}.</summary>
+    public void Show(string text, string? buff = null, string? icon = null, string? key = null, bool hold = false)
+    {
+        // alerts are shown on worker threads and the picture may take a while to download: everything of one alert is set
+        // together, and an older alert that finishes later never overwrites a newer one (it put one buff's picture on another)
+        var seq = Interlocked.Increment(ref _showSeq);
+        // the alert goes up at once; a picture not downloaded yet is fetched beside it and drawn when it arrives (no waiting on the network)
+        var img = Icons.Cached(icon, out var known);
+        if (!known) _ = Task.Run(() => { var got = Icons.Get(icon); lock (_showLock) if (_showDone == seq) _icon = got; });
+        lock (_showLock)
+        {
+            if (seq < _showDone) return;
+            _showDone = seq;
+            _hold = hold;
+            _alertKey = string.IsNullOrEmpty(key) ? null : key == " " ? "Space" : key;   // this alert's own key (the buff's hotkey); a later page update cannot change it
+            _buff = !string.IsNullOrEmpty(buff) ? buff : text.StartsWith("Recast ", StringComparison.Ordinal) ? text[7..] : text;
+            _icon = img;
+        }
+        if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, WM_SHOW, 0, 0);
+    }
+    private volatile System.Drawing.Image? _icon, _liveIcon;
+    private long _showSeq, _showDone, _liveSeq, _liveDone;
+    private readonly object _showLock = new(), _liveLock = new();
+    private volatile bool _hold;
+    private volatile string? _alertKey;
+
+    /// <summary>The buff is up again: a held alert for it (or any, when no name) goes away.</summary>
+    public void Hide(string? buff)
+    {
+        if (!string.IsNullOrEmpty(buff) && buff != _buff) return;
+        _hold = false; _shownAt = 0;
+        if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, WM_SHOW_END, 0, 0);
+    }
+
+    /// <summary>Live preview from the Alert design tab: drawn until it is turned off.</summary>
+    public void Live(LivePreview p)
+    {
+        var seq = Interlocked.Increment(ref _liveSeq);
+        var img = Icons.Cached(p.Icon, out var known);
+        if (!known) _ = Task.Run(() => { var got = Icons.Get(p.Icon); lock (_liveLock) if (_liveDone == seq) _liveIcon = got; if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, WM_LIVE, 0, 0); });
+        lock (_liveLock)
+        {
+            if (seq < _liveDone) return;
+            _liveDone = seq;
+            _liveDesign = p.On && p.Design is not null ? p.Design.Upgraded() : null;
+            if (!string.IsNullOrEmpty(p.Buff)) _liveBuff = p.Buff;
+            if (!string.IsNullOrEmpty(p.Key)) _liveKey = p.Key;
+            _liveIcon = img;
+        }
+        if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, WM_LIVE, 0, 0);
+    }
+
+    private void Run()
+    {
+        var inst = Win32.GetModuleHandle(null);
+        var wc = new Win32.WNDCLASSEX { Size = (uint)Marshal.SizeOf<Win32.WNDCLASSEX>(), WndProc = Marshal.GetFunctionPointerForDelegate(_proc), Instance = inst, ClassName = "MWatchOverlay2" };
+        Win32.RegisterClassExW(ref wc);
+        _hwnd = Win32.CreateWindowExW(
+            Win32.WS_EX_LAYERED | Win32.WS_EX_TRANSPARENT | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_NOACTIVATE | Win32.WS_EX_TOPMOST,
+            wc.ClassName, "MWatch overlay", Win32.WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, inst, IntPtr.Zero);
+        Win32.SetTimer(_hwnd, TIMER_FOLLOW, 500, IntPtr.Zero);
+        while (Win32.GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0) { Win32.TranslateMessage(ref msg); Win32.DispatchMessageW(ref msg); }
+    }
+
+    private IntPtr WndProc(IntPtr h, uint msg, IntPtr w, IntPtr l)
+    {
+        switch (msg)
+        {
+            case WM_SHOW:
+                _shownAt = Environment.TickCount64; Follow(); Win32.SetTimer(h, TIMER_FRAME, 33, IntPtr.Zero); return 0;
+            case WM_LIVE:
+                if (_liveDesign is not null && _liveSince == 0) _liveSince = Environment.TickCount64;
+                if (_liveDesign is null) _liveSince = 0;
+                Follow(); Win32.SetTimer(h, TIMER_FRAME, 33, IntPtr.Zero); return 0;
+            case Win32.WM_TIMER when w == TIMER_FOLLOW:
+                Follow(); return 0;
+            case Win32.WM_TIMER when w == TIMER_FRAME:
+                if (!Frame()) Win32.KillTimer(h, TIMER_FRAME);
+                return 0;
+            case WM_SHOW_END:
+                Win32.SetTimer(h, TIMER_FRAME, 33, IntPtr.Zero); return 0;
+            case WM_STOP: Win32.DestroyWindow(h); return 0;
+            case Win32.WM_DESTROY: Win32.PostQuitMessage(0); return 0;
+        }
+        return Win32.DefWindowProcW(h, msg, w, l);
+    }
+
+    /// <summary>Draws one frame; false when there is nothing more to show.</summary>
+    private bool Frame()
+    {
+        var live = _liveDesign;
+        double t; OverlayDesign d; string buff, key; System.Drawing.Image? icon;
+        if (live is not null) { d = live; t = (Environment.TickCount64 - _liveSince) / 1000.0; buff = _liveBuff; key = _liveKey; icon = _liveIcon; }
+        else if (_shownAt != 0 && ((t = (Environment.TickCount64 - _shownAt) / 1000.0) <= Math.Max(1, _design.Show) || _hold)) { d = _design; buff = _buff; key = _alertKey ?? Key; icon = _icon; }
+        else { _shownAt = 0; Clear(); return false; }
+        if (!_visible || _w <= 0 || _h <= 0) return true;
+        // only the part of the game window around the text is drawn and sent each frame: smooth animation even at 4K
+        var r = Region(d, buff, key, icon);
+        using var bmp = new System.Drawing.Bitmap(r.Width, r.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        float alpha;
+        using (var g = System.Drawing.Graphics.FromImage(bmp)) { g.Clear(System.Drawing.Color.Transparent); g.TranslateTransform(-r.X, -r.Y); alpha = AlertRender.Draw(g, _w, _h, d, buff, key, t, icon); }
+        Push(bmp, (byte)Math.Round(alpha * 255), r);
+        _cleared = false;
+        return true;
+    }
+
+    private void Clear()
+    {
+        if (_cleared || _w <= 0 || _h <= 0) return;
+        using var bmp = new System.Drawing.Bitmap(1, 1, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        Push(bmp, 0, new System.Drawing.Rectangle(0, 0, 1, 1)); _cleared = true;
+    }
+
+    // the text's area plus room for the animation (pulse, bob, shake) and the widest effect (glow)
+    private (OverlayDesign, string, string, int, int)? _regionKey;
+    private System.Drawing.Rectangle _region;
+    private System.Drawing.Rectangle Region(OverlayDesign d, string buff, string key, System.Drawing.Image? icon)
+    {
+        var k = (d, buff, key, _w, _h);
+        if (_regionKey == k) return _region;
+        using var probe = new System.Drawing.Bitmap(1, 1);
+        using var g = System.Drawing.Graphics.FromImage(probe);
+        AlertRender.Draw(g, _w, _h, d with { Anim = "none" }, buff, key, 0, icon, out var a);
+        float em = _w * d.Size / 100f, pad = em * 0.6f + Math.Max(0, d.EffectW) * _h / 1080f * 14 + 4;
+        var rf = System.Drawing.RectangleF.Inflate(a, a.Width * 0.08f + pad, a.Height * 0.08f + pad);
+        var r = System.Drawing.Rectangle.Intersect(System.Drawing.Rectangle.Round(rf), new System.Drawing.Rectangle(0, 0, _w, _h));
+        if (r.Width < 1 || r.Height < 1) r = new System.Drawing.Rectangle(0, 0, 1, 1);
+        _regionKey = k; _region = r;
+        return r;
+    }
+
+    // per-pixel alpha: the bitmap's own transparency, times one opacity for the whole alert
+    private void Push(System.Drawing.Bitmap bmp, byte opacity, System.Drawing.Rectangle at)
+    {
+        var screen = GetDC(IntPtr.Zero); var mem = Win32.CreateCompatibleDC(screen);
+        var hb = bmp.GetHbitmap(System.Drawing.Color.FromArgb(0)); var old = Win32.SelectObject(mem, hb);
+        try
+        {
+            var size = new SIZE { cx = at.Width, cy = at.Height }; var src = new Win32.POINT(); var blend = new BLENDFUNCTION { BlendOp = 0, SourceConstantAlpha = opacity, AlphaFormat = 1 };
+            var dst = new Win32.POINT { X = _gx + at.X, Y = _gy + at.Y };
+            UpdateLayeredWindow(_hwnd, screen, ref dst, ref size, mem, ref src, 0, ref blend, 2 /* ULW_ALPHA */);
+        }
+        finally { Win32.SelectObject(mem, old); Win32.DeleteObject(hb); Win32.DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen); }
+    }
+
+    /// <summary>Sits exactly on the game's client area, or hides when the game is closed, minimised or the overlay is off.</summary>
+    private void Follow()
+    {
+        if (_game == IntPtr.Zero || !Win32.IsWindow(_game) || Win32.IsIconic(_game)) _game = Win32.FindWindowByTitle(GameTitle);
+        GameFound = _game != IntPtr.Zero;
+        bool on = Enabled || _liveDesign is not null;
+        if (!GameFound || !on || !Win32.GetClientRect(_game, out var rc) || rc.Right <= 0 || rc.Bottom <= 0)
+        {
+            if (_visible) { Win32.ShowWindow(_hwnd, Win32.SW_HIDE); _visible = false; }
+            return;
+        }
+        var p = new Win32.POINT();
+        Win32.ClientToScreen(_game, ref p);
+        if (_w != rc.Right || _h != rc.Bottom) _regionKey = null;
+        _w = rc.Right; _h = rc.Bottom; _gx = p.X; _gy = p.Y;
+        // the window itself is placed by UpdateLayeredWindow around the text; here it is only kept on top and shown
+        Win32.SetWindowPos(_hwnd, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOACTIVATE | Win32.SWP_SHOWWINDOW | 0x0001 /* NOSIZE */ | 0x0002 /* NOMOVE */);
+        _visible = true;
+    }
+
+    /// <summary>Forget the window found so far (after the title changed).</summary>
+    public void ResetGame() => _game = IntPtr.Zero;
+
+    public void Dispose()
+    {
+        if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, WM_STOP, 0, 0);
+        _thread.Join(1000);
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct SIZE { public int cx, cy; }
+    [StructLayout(LayoutKind.Sequential, Pack = 1)] private struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
+    [DllImport("user32.dll")] private static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref Win32.POINT pptDst, ref SIZE psize, IntPtr hdcSrc, ref Win32.POINT pptSrc, uint crKey, ref BLENDFUNCTION pblend, uint dwFlags);
+    [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+}
+
+/// <summary>Buff pictures for {icon}: from a data: URL (recorded icon) or the icon address (downloaded once, kept in memory).</summary>
+internal static class Icons
+{
+    private static readonly Dictionary<string, System.Drawing.Image?> Cache = [];
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MWatch", "icons");
+    /// <summary>The picture if it was downloaded before (known = true), without waiting.</summary>
+    public static System.Drawing.Image? Cached(string? src, out bool known)
+    {
+        known = true; if (string.IsNullOrEmpty(src)) return null;
+        if (src.StartsWith("data:", StringComparison.Ordinal)) return Get(src);
+        lock (Cache) if (Cache.TryGetValue(src, out var hit)) return hit;
+        known = false; return null;
+    }
+    /// <summary>Downloads pictures ahead of time (each buff's icon when the Maple Watch page changes), so alerts never wait.</summary>
+    /// <summary>Every skill picture the hub knows goes into MWatch's own icon folder (each only once).</summary>
+    public static async Task WarmAllSkillsAsync()
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(await Http.GetStringAsync(HubClient.Origin + "/data/reference/skills-catalog.json"));
+            foreach (var sk in doc.RootElement.GetProperty("skills").EnumerateArray())
+                if (sk.TryGetProperty("icon_url", out var u) && u.GetString() is { Length: > 0 } url) Get(HubClient.Origin + "/api/icon?src=" + Uri.EscapeDataString(url));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
+    }
+    public static void Warm(IEnumerable<string?> srcs) { foreach (var s in srcs) if (!string.IsNullOrEmpty(s)) _ = Task.Run(() => Get(s)); }
+    public static System.Drawing.Image? Get(string? src)
+    {
+        if (src is not null && src.StartsWith('/')) src = HubClient.Origin + src;
+        if (string.IsNullOrEmpty(src)) return null;
+        lock (Cache) if (Cache.TryGetValue(src, out var hit)) return hit;
+        System.Drawing.Image? img = null;
+        try
+        {
+            byte[] bytes;
+            // MWatch keeps every buff picture in its own folder (%LOCALAPPDATA%\MWatch\icons): downloaded once, then read from disk
+            var file = src.StartsWith("data:", StringComparison.Ordinal) ? null : Path.Combine(Dir, Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(src)))[..16] + ".png");
+            if (src.StartsWith("data:", StringComparison.Ordinal)) bytes = Convert.FromBase64String(src[(src.IndexOf(',') + 1)..]);
+            else if (file is not null && File.Exists(file)) bytes = File.ReadAllBytes(file);
+            else if (src.StartsWith("https://", StringComparison.Ordinal) || src.StartsWith(HubClient.Origin, StringComparison.Ordinal)) { bytes = Http.GetByteArrayAsync(new Uri(src)).GetAwaiter().GetResult(); try { Directory.CreateDirectory(Dir); File.WriteAllBytes(file!, bytes); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+            else return null;
+            using var ms = new MemoryStream(bytes); using var tmp = System.Drawing.Image.FromStream(ms); img = new System.Drawing.Bitmap(tmp);
+        }
+        catch (Exception ex) when (ex is FormatException or HttpRequestException or TaskCanceledException or ArgumentException or IOException) { }
+        lock (Cache) Cache[src] = img;
+        return img;
+    }
+}
