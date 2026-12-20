@@ -18,7 +18,7 @@
    "light": "#fbefd6"
   },
   "line": {
-   "dark": "#2c394d",
+   "dark": "#363a3e",
    "light": "#d9b98a"
   },
   "ink": {
@@ -27,7 +27,7 @@
   },
   "ink-muted": {
    "dark": "#9b968f",
-   "light": "#7a5d3c"
+   "light": "#6b4f2f"
   },
   "accent": {
    "dark": "#f0952e",
