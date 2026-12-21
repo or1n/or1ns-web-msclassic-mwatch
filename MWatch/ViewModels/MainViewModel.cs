@@ -101,6 +101,10 @@ public sealed partial class MainViewModel : ObservableObject
     private bool _resetKeyDown, _pauseKeyDown;
     [ObservableProperty] public partial bool SessionPaused { get; set; }
     [ObservableProperty] public partial string PauseButtonText { get; set; } = "Pause session (Ctrl+Shift+P)";
+    [ObservableProperty] public partial string ResetButtonText { get; set; } = "Reset counters (Ctrl+Shift+R)";
+    public Hotkeys Hot { get; } = new();
+    public string ResetKeyLabel => Hot.Reset;
+    public string PauseKeyLabel => Hot.Pause;
     [ObservableProperty] public partial string PauseStateText { get; set; } = "Running";
     [RelayCommand] public Task TogglePause() => _sessions.TogglePauseAsync();
     [RelayCommand] public Task ResetSession() => _sessions.ResetAsync();
@@ -126,14 +130,16 @@ public sealed partial class MainViewModel : ObservableObject
         _sessions.Logged += m => _ui.TryEnqueue(() => SessionLog = $"{DateTime.Now:HH:mm:ss}  {m}");
         hub.Vitals += _vitalAlerts.Push;
         hub.HpMp += j => { _vitalAlerts.SetConfig(j); _ui.TryEnqueue(() => HpMpText = "HP and MP alerts follow the Alerts tab of the Maple Watch page"); };
-        hub.SessionPaused += p => { _sessions.Paused = p; _overlay.Paused = p; _ui.TryEnqueue(() => { SessionPaused = p; PauseButtonText = p ? "Resume session (Ctrl+Shift+P)" : "Pause session (Ctrl+Shift+P)"; PauseStateText = p ? "Paused: nothing is counted" : "Running"; }); };
+        hub.SessionPaused += p => { _sessions.Paused = p; _overlay.Paused = p; _ui.TryEnqueue(() => { SessionPaused = p; PauseButtonText = PauseText(p); PauseStateText = p ? "Paused: nothing is counted" : "Running"; }); };
         hub.Meso += m => _ = _sessions.SendMesoAsync(m);
-        // quick reset hotkey Ctrl+Shift+R (edge-triggered), polled with the panic key
-        panic.Tick += (_, _) => { bool d = (Win32.GetAsyncKeyState(0x11) & 0x8000) != 0 && (Win32.GetAsyncKeyState(0x10) & 0x8000) != 0 && (Win32.GetAsyncKeyState(0x52) & 0x8000) != 0; if (d && !_resetKeyDown) _ = _sessions.ResetAsync(); _resetKeyDown = d; };
-        // pause / resume toggle Ctrl+Shift+P (edge-triggered)
-        panic.Tick += (_, _) => { bool d = (Win32.GetAsyncKeyState(0x11) & 0x8000) != 0 && (Win32.GetAsyncKeyState(0x10) & 0x8000) != 0 && (Win32.GetAsyncKeyState(0x50) & 0x8000) != 0; if (d && !_pauseKeyDown) _ = _sessions.TogglePauseAsync(); _pauseKeyDown = d; };
+        // quick reset hotkey (edge-triggered), polled with the panic key; the keys come from the hub and change without a restart
+        hub.HotkeysChanged += j => Hot.SetConfig(j);
+        Hot.Changed += () => { Keys2.PanicKey = Hot.Panic; _ui.TryEnqueue(RefreshKeyTexts); };
+        panic.Tick += (_, _) => { bool d = Hotkeys.Of(Hot.Reset, Hotkeys.DefReset).IsDown(); if (d && !_resetKeyDown) _ = _sessions.ResetAsync(); _resetKeyDown = d; };
+        // pause / resume toggle (edge-triggered)
+        panic.Tick += (_, _) => { bool d = Hotkeys.Of(Hot.Pause, Hotkeys.DefPause).IsDown(); if (d && !_pauseKeyDown) _ = _sessions.TogglePauseAsync(); _pauseKeyDown = d; };
 
-        hub.Connected += on => _ui.TryEnqueue(() => { HubOk = on; HubText = on ? "Connected · " + HubClient.Base.Authority : "Not running: start the MSClassic tray"; if (on) { _ = LoadDesignAsync(); _ = LoadHpMpAsync(); _ = Task.Run(Services.Icons.WarmAllSkillsAsync); } });
+        hub.Connected += on => _ui.TryEnqueue(() => { HubOk = on; HubText = on ? "Connected · " + HubClient.Base.Authority : "Not running: start the MSClassic tray"; if (on) { _ = LoadDesignAsync(); _ = LoadHpMpAsync(); _ = LoadHotkeysAsync(); _ = Task.Run(Services.Icons.WarmAllSkillsAsync); } });
         hub.State += s => _ui.TryEnqueue(() => Apply(s));
         hub.Arm += a => _ui.TryEnqueue(() => ApplyArm(a));
         hub.Design += d => _overlay.SetDesign(d);
@@ -146,6 +152,10 @@ public sealed partial class MainViewModel : ObservableObject
         _clock.Tick += (_, _) => { Tick(); if (++_elevCheck % 10 == 1) CheckElevation(); };
         _clock.Start();
     }
+
+    private string PauseText(bool paused) => (paused ? "Resume session (" : "Pause session (") + Hot.Pause + ")";
+    private void RefreshKeyTexts() { PauseButtonText = PauseText(SessionPaused); ResetButtonText = $"Reset counters ({Hot.Reset})"; }
+    private async Task LoadHotkeysAsync() { if (await _hub.HotkeysConfigAsync() is { } j) Hot.SetConfig(j); }
 
     private async Task LoadHpMpAsync()
     {

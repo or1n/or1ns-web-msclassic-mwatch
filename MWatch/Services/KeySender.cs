@@ -40,12 +40,13 @@ public sealed class KeySender
     }
 
     private bool _panic;
-    /// <summary>Called by the window's timer: Ctrl+Shift+Pause switches the sender off at once.</summary>
+    /// <summary>The panic key (configurable on the Maple Watch page); the default is Ctrl+Shift+Pause.</summary>
+    public string PanicKey { get; set; } = Hotkeys.DefPanic;
+    /// <summary>Called by the window's timer: the panic key (PanicKey) switches the sender off at once.</summary>
     public void PollPanic()
     {
         if (!Enabled) return;
-        bool Down(int vk) => (Win32.GetAsyncKeyState(vk) & 0x8000) != 0;
-        if (Down(0x11) && Down(0x10) && Down(0x13)) { _panic = true; Enabled = false; Add("PANIC key: key sending switched off"); PanicStopped?.Invoke(); }
+        if (Hotkeys.Of(PanicKey, Hotkeys.DefPanic).IsDown()) { _panic = true; Enabled = false; Add("PANIC key: key sending switched off"); PanicStopped?.Invoke(); }
     }
     public event Action? PanicStopped;
     public void ClearPanic() => _panic = false;
