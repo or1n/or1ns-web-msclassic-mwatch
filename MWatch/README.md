@@ -84,3 +84,6 @@ Right-click the tray icon. The menu opens at the pointer and has five entries: s
 **Stack.** Front end: WinUI 3 with H.NotifyIcon for the tray. Back end: the local hub on port 8770, which serves the Maple Watch page.
 
 <img src="../../../../docs/screenshots/mwatch-tray-menu.png" width="327" alt="MWatch tray menu with Show MWatch, Open Maple Watch page, Test alert, Open recordings, Report bug and Exit">
+
+## Rules for changes
+See `../AGENTS.md` and [`shared/UI-RULES.md`](../../../../shared/UI-RULES.md): the hub is the only data source, readings are pushed, whole-number pixel scale.
