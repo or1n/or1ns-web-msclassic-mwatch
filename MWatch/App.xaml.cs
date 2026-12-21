@@ -43,6 +43,7 @@ public partial class App : Application
         var ui = _window.DispatcherQueue;
         new Thread(() => { while (_showSignal.WaitOne()) ui.TryEnqueue(_window.ShowWindow); }) { IsBackground = true, Name = "MWatch show signal" }.Start();
 
+        _hub.Vitals += _vitals.Push;
         _hub.Start();
         bool tray = Environment.GetCommandLineArgs().Contains("--tray", StringComparer.OrdinalIgnoreCase);
         if (!tray) _window.Activate();

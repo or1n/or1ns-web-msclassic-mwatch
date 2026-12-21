@@ -24,7 +24,11 @@ public sealed class VitalsOverlay : IDisposable
     private string _drawn = "";
     private bool _visible, _cleared = true, _polling, _fetchingDesign;
     private int _w, _h, _gx, _gy, _tick;
-    private long _designAt;
+    private long _designAt, _pushedAt;
+    // the running buffs (from Maple Watch's page, through the hub) and their pictures
+    private sealed record BuffTile(string Name, bool Low, string Left, string Icon);
+    private volatile List<BuffTile> _buffs = [];
+    private readonly Dictionary<string, Bitmap?> _icons = new(); private int _iconVer; private bool _pollingBuffs;
 
     public string GameTitle { get; set; } = "MapleStory";
     public bool Enabled { get; set; } = true;
@@ -46,7 +50,7 @@ public sealed class VitalsOverlay : IDisposable
         Win32.RegisterClassExW(ref wc);
         _hwnd = Win32.CreateWindowExW(Win32.WS_EX_LAYERED | Win32.WS_EX_TRANSPARENT | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_NOACTIVATE | Win32.WS_EX_TOPMOST,
             wc.ClassName, "MWatch vitals", Win32.WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, inst, IntPtr.Zero);
-        Win32.SetTimer(_hwnd, TIMER_POLL, 500, IntPtr.Zero);
+        Win32.SetTimer(_hwnd, TIMER_POLL, 100, IntPtr.Zero);   // ten times a second, like the page that reads the game
         Win32.SetTimer(_hwnd, TIMER_FOLLOW, 500, IntPtr.Zero);
         while (Win32.GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0) { Win32.TranslateMessage(ref msg); Win32.DispatchMessageW(ref msg); }
     }
@@ -57,6 +61,7 @@ public sealed class VitalsOverlay : IDisposable
         {
             case Win32.WM_TIMER when w == TIMER_POLL: Poll(); Frame(); return 0;
             case Win32.WM_TIMER when w == TIMER_FOLLOW: Follow(); Frame(); return 0;
+            case Win32.WM_APP + 3: Frame(); return 0;
             case Win32.WM_APP + 2: Win32.DestroyWindow(h); return 0;
             case Win32.WM_DESTROY: Win32.PostQuitMessage(0); return 0;
         }
@@ -72,9 +77,31 @@ public sealed class VitalsOverlay : IDisposable
             _polling = true;
             _ = Task.Run(async () =>
             {
-                try { _reading = VitalsReading.Parse(await Http.GetStringAsync("api/vitals/state").ConfigureAwait(false)); }
+                try { if (Environment.TickCount64 - _pushedAt > 1500) _reading = VitalsReading.Parse(await Http.GetStringAsync("api/vitals/state").ConfigureAwait(false)); }
                 catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { _reading = null; }
                 finally { _polling = false; }
+            });
+        }
+        if (!_pollingBuffs)
+        {
+            _pollingBuffs = true;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(await Http.GetStringAsync("api/mwatch/state").ConfigureAwait(false)); var root = doc.RootElement; var list = new List<BuffTile>();
+                    bool fresh = root.TryGetProperty("sharing", out var sh) && sh.ValueKind == JsonValueKind.True && root.TryGetProperty("age", out var ag) && ag.ValueKind == JsonValueKind.Number && ag.GetDouble() < 8000;
+                    if (fresh && root.TryGetProperty("buffs", out var arr) && arr.ValueKind == JsonValueKind.Array)
+                        foreach (var b in arr.EnumerateArray())
+                        {
+                            string cls = b.TryGetProperty("cls", out var c) ? c.GetString() ?? "" : ""; if (cls != "on" && cls != "low") continue;
+                            string name = b.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "", st = b.TryGetProperty("status", out var s) ? s.GetString() ?? "" : "", ic = b.TryGetProperty("icon", out var i) ? i.GetString() ?? "" : "";
+                            list.Add(new BuffTile(name, cls == "low", st.Split(" · ")[0].TrimStart('~'), ic)); LoadIcon(ic);
+                        }
+                    _buffs = list;
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException) { _buffs = []; }
+                finally { _pollingBuffs = false; }
             });
         }
         // the design: at once when the window's size is not what it was laid out for, else every 2 seconds (a change on the Vitals page shows up by itself)
@@ -92,17 +119,30 @@ public sealed class VitalsOverlay : IDisposable
         _tick++;
     }
 
+    private void LoadIcon(string url)
+    {
+        if (string.IsNullOrEmpty(url)) return;
+        lock (_icons) { if (_icons.ContainsKey(url)) return; _icons[url] = null; }
+        _ = Task.Run(async () =>
+        {
+            try { var bytes = await Http.GetByteArrayAsync(url).ConfigureAwait(false); using var ms = new MemoryStream(bytes); using var raw = new Bitmap(ms); var copy = new Bitmap(raw); lock (_icons) _icons[url] = copy; Interlocked.Increment(ref _iconVer); }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or ArgumentException) { lock (_icons) _icons.Remove(url); }
+        });
+    }
+
     private void Frame()
     {
         var r = _reading; var d = _design;
         if (!_visible || !Enabled || r is null || !r.Live || d is null || _w <= 0 || d.W != _w || d.H != _h) { Clear(); return; }
-        var key = $"{d.Rev}|{r.Hp}|{r.Mp}|{r.ExpCur}|{r.ExpPct}|{(long?)r.PerHour}|{(long?)(r.EtaMs / 1000)}|{r.Gained}|{r.Remaining}|{r.LevelUps}|{r.Level}|{d.Level}|{(long?)(r.ElapsedMs / 1000)}|{_w}x{_h}|{GameFonts.Ready}|{GaugeSprites.Ready}";
+        var key = $"{d.Rev}|{r.Hp}|{r.Mp}|{r.ExpCur}|{r.ExpPct}|{(long?)r.PerHour}|{(long?)(r.EtaMs / 1000)}|{r.Gained}|{r.Remaining}|{r.LevelUps}|{r.Level}|{d.Level}|{(long?)(r.ElapsedMs / 1000)}|{_w}x{_h}|{GameFonts.Ready}|{GaugeSprites.Ready}|{_iconVer}|{string.Join(',', _buffs.Select(b => b.Name + b.Left + b.Low))}";
         if (key == _drawn && !_cleared) return; _drawn = key;
         var union = d.Panel ?? Rectangle.Empty; foreach (var p in d.Parts) union = union.IsEmpty ? p.R : Rectangle.Union(union, p.R);
         if (d.Style == "game" && d.Panel is { } bp && (int)Math.Round(r.Level ?? d.Level) > 0) { int bs = Math.Max(1, (int)Math.Round(d.K)); union = Rectangle.Union(union, new Rectangle(Math.Max(0, bp.X - 76 * bs), bp.Y, 74 * bs, 34 * bs)); }
+        var buffs = _buffs; Rectangle row = Rectangle.Empty; int bsz = Math.Max(8, (int)Math.Round(d.BuffSize * d.K)), bgap = Math.Max(2, (int)Math.Round(4 * d.K));
+        if (buffs.Count > 0 && d.BuffShow && !union.IsEmpty) { row = BuffSlot(d, union, buffs.Count, bsz, bgap); union = Rectangle.Union(union, row); }
         union.Inflate(3, 3); union.Intersect(new Rectangle(0, 0, _w, _h)); if (union.Width < 1 || union.Height < 1) { Clear(); return; }
         using var bmp = new Bitmap(union.Width, union.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-        using (var g = Graphics.FromImage(bmp)) { g.Clear(Color.Transparent); g.TranslateTransform(-union.X, -union.Y); Draw(g, d, r); }
+        using (var g = Graphics.FromImage(bmp)) { g.Clear(Color.Transparent); g.TranslateTransform(-union.X, -union.Y); Draw(g, d, r); if (!row.IsEmpty) DrawBuffs(g, row, bsz, bgap, buffs, (float)d.K); }
         Push(bmp, union.Location, (byte)Math.Round(d.Opacity * 2.55)); _cleared = false; Showing = true;
     }
 
@@ -112,6 +152,35 @@ public sealed class VitalsOverlay : IDisposable
     private static readonly Color[] MpBands = Theme.MapleTokens.MpBands;
     private static readonly Color[] XpBands = Theme.MapleTokens.XpBands;
     private static readonly double[] BandAt = [0, 0.22, 0.55, 0.82, 1];
+
+    /// <summary>Where the row of buffs goes: under the bars (auto), or placed like the group by an anchor and an offset in percent of the window. The same arithmetic as buffSlot in vitals-layout.mjs.</summary>
+    private Rectangle BuffSlot(HudDesign d, Rectangle bars, int n, int sz, int gap)
+    {
+        int w = n * (sz + gap) - gap, h = sz + sz / 2, x, y;
+        if (d.BuffAnchor == "auto") { x = Math.Min(d.Panel?.X ?? bars.X, Math.Max(0, _w - w)); y = Math.Min(bars.Bottom + (int)Math.Round(6 * d.K), Math.Max(0, _h - h)); }
+        else
+        {
+            string a = d.BuffAnchor; double fx = a.EndsWith("left") ? 0 : a.EndsWith("right") ? 1 : 0.5, fy = a.StartsWith("top") ? 0 : a.StartsWith("bottom") ? 1 : 0.5;
+            x = (int)Math.Round(Math.Min(Math.Max(0, fx * (_w - w) + d.BuffDx / 100 * _w), Math.Max(0, _w - w))); y = (int)Math.Round(Math.Min(Math.Max(0, fy * (_h - h) + d.BuffDy / 100 * _h), Math.Max(0, _h - h)));
+        }
+        return new Rectangle(x, y, w, h);
+    }
+
+    /// <summary>The running buffs as a row of pictures with the time left under each; a buff about to end has a gold frame.</summary>
+    private void DrawBuffs(Graphics g, Rectangle row, int sz, int gap, List<BuffTile> buffs, float k)
+    {
+        g.InterpolationMode = InterpolationMode.NearestNeighbor; using var font = new Font("Tahoma", Math.Max(8f, 9f * k), FontStyle.Bold, GraphicsUnit.Pixel); using var shadow = new SolidBrush(Color.Black); using var ink = new SolidBrush(Color.White);
+        for (int i = 0; i < buffs.Count; i++)
+        {
+            var b = buffs[i]; var cell = new Rectangle(row.X + i * (sz + gap), row.Y, sz, sz); Bitmap? bmp = null; lock (_icons) { if (b.Icon.Length > 0) _icons.TryGetValue(b.Icon, out bmp); }
+            using (var back = new SolidBrush(Color.FromArgb(110, 0, 0, 0))) g.FillRectangle(back, cell);
+            if (bmp is not null) { lock (_icons) g.DrawImage(bmp, cell); }
+            else g.DrawString(b.Name.Length > 2 ? b.Name[..2] : b.Name, font, ink, cell.X + 2, cell.Y + sz / 3);
+            if (b.Low) { using var pen = new Pen(Color.FromArgb(232, 185, 48), 2); g.DrawRectangle(pen, cell.X, cell.Y, sz - 1, sz - 1); }
+            var tr = new RectangleF(cell.X - 2, cell.Bottom + 1, sz + 4, font.Height); using var fmt = new StringFormat { Alignment = StringAlignment.Center };
+            g.DrawString(b.Left, font, shadow, new RectangleF(tr.X + 1, tr.Y + 1, tr.Width, tr.Height), fmt); g.DrawString(b.Left, font, ink, tr, fmt);
+        }
+    }
 
     private static void Draw(Graphics g, HudDesign d, VitalsReading r)
     {
@@ -250,6 +319,13 @@ public sealed class VitalsOverlay : IDisposable
     }
 
     public void ResetGame() => _game = IntPtr.Zero;
+    /// <summary>A reading pushed by the hub: kept, and the window thread is told to draw it now.</summary>
+    public void Push(string json)
+    {
+        try { _reading = VitalsReading.Parse(json); _pushedAt = Environment.TickCount64; } catch (JsonException) { return; }
+        if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, Win32.WM_APP + 3, 0, 0);
+    }
+
     public void Dispose() { if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, Win32.WM_APP + 2, 0, 0); _thread.Join(1000); }
 
     [StructLayout(LayoutKind.Sequential)] private struct SIZE { public int cx, cy; }
