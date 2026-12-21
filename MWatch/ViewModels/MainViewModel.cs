@@ -93,6 +93,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool _loading = true;
 
+    // ---- HP / MP alerts and training sessions ----
+    private readonly VitalAlerts _vitalAlerts;
+    private readonly SessionLink _sessions;
+    [ObservableProperty] public partial string SessionLog { get; set; } = "";
+    [ObservableProperty] public partial string HpMpText { get; set; } = "Waiting for the alert settings from the Maple Watch page";
+    private bool _resetKeyDown, _pauseKeyDown;
+    [ObservableProperty] public partial bool SessionPaused { get; set; }
+    [ObservableProperty] public partial string PauseButtonText { get; set; } = "Pause session (Ctrl+Shift+P)";
+    [ObservableProperty] public partial string PauseStateText { get; set; } = "Running";
+    [RelayCommand] public Task TogglePause() => _sessions.TogglePauseAsync();
+    [RelayCommand] public Task ResetSession() => _sessions.ResetAsync();
+
     public MainViewModel(HubClient hub, AlertOverlay overlay, VitalsOverlay vitals, AppSettings settings)
     {
         _hub = hub; _overlay = overlay; _vitals = vitals; _settings = settings;
@@ -110,7 +122,18 @@ public sealed partial class MainViewModel : ObservableObject
         var panic = _ui.CreateTimer(); panic.Interval = TimeSpan.FromMilliseconds(100); panic.Tick += (_, _) => Keys2.PollPanic(); panic.Start();
         _loading = false;
 
-        hub.Connected += on => _ui.TryEnqueue(() => { HubOk = on; HubText = on ? "Connected · " + HubClient.Base.Authority : "Not running: start the MSClassic tray"; if (on) { _ = LoadDesignAsync(); _ = Task.Run(Services.Icons.WarmAllSkillsAsync); } });
+        _vitalAlerts = new VitalAlerts(overlay); _sessions = new SessionLink(hub);
+        _sessions.Logged += m => _ui.TryEnqueue(() => SessionLog = $"{DateTime.Now:HH:mm:ss}  {m}");
+        hub.Vitals += _vitalAlerts.Push;
+        hub.HpMp += j => { _vitalAlerts.SetConfig(j); _ui.TryEnqueue(() => HpMpText = "HP and MP alerts follow the Alerts tab of the Maple Watch page"); };
+        hub.SessionPaused += p => { _sessions.Paused = p; _overlay.Paused = p; _ui.TryEnqueue(() => { SessionPaused = p; PauseButtonText = p ? "Resume session (Ctrl+Shift+P)" : "Pause session (Ctrl+Shift+P)"; PauseStateText = p ? "Paused: nothing is counted" : "Running"; }); };
+        hub.Meso += m => _ = _sessions.SendMesoAsync(m);
+        // quick reset hotkey Ctrl+Shift+R (edge-triggered), polled with the panic key
+        panic.Tick += (_, _) => { bool d = (Win32.GetAsyncKeyState(0x11) & 0x8000) != 0 && (Win32.GetAsyncKeyState(0x10) & 0x8000) != 0 && (Win32.GetAsyncKeyState(0x52) & 0x8000) != 0; if (d && !_resetKeyDown) _ = _sessions.ResetAsync(); _resetKeyDown = d; };
+        // pause / resume toggle Ctrl+Shift+P (edge-triggered)
+        panic.Tick += (_, _) => { bool d = (Win32.GetAsyncKeyState(0x11) & 0x8000) != 0 && (Win32.GetAsyncKeyState(0x10) & 0x8000) != 0 && (Win32.GetAsyncKeyState(0x50) & 0x8000) != 0; if (d && !_pauseKeyDown) _ = _sessions.TogglePauseAsync(); _pauseKeyDown = d; };
+
+        hub.Connected += on => _ui.TryEnqueue(() => { HubOk = on; HubText = on ? "Connected · " + HubClient.Base.Authority : "Not running: start the MSClassic tray"; if (on) { _ = LoadDesignAsync(); _ = LoadHpMpAsync(); _ = Task.Run(Services.Icons.WarmAllSkillsAsync); } });
         hub.State += s => _ui.TryEnqueue(() => Apply(s));
         hub.Arm += a => _ui.TryEnqueue(() => ApplyArm(a));
         hub.Design += d => _overlay.SetDesign(d);
@@ -122,6 +145,12 @@ public sealed partial class MainViewModel : ObservableObject
         _clock.Interval = TimeSpan.FromMilliseconds(500);
         _clock.Tick += (_, _) => { Tick(); if (++_elevCheck % 10 == 1) CheckElevation(); };
         _clock.Start();
+    }
+
+    private async Task LoadHpMpAsync()
+    {
+        if (await _hub.HpMpConfigAsync() is { } j) { _vitalAlerts.SetConfig(j); _ui.TryEnqueue(() => HpMpText = "HP and MP alerts follow the Alerts tab of the Maple Watch page"); }
+        else _ui.TryEnqueue(() => HpMpText = "HP and MP alert settings not available from the hub yet");
     }
 
     private async Task LoadDesignAsync() => _overlay.SetDesign(await _hub.DesignAsync());

@@ -66,8 +66,36 @@ public static partial class AlertRender
         fmt.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
 
         // widths (advance), centred like the canvas
-        var widths = runs.Select(r => { if (r.Part == "icon") return r.Px * 1.15f; if (r.Part == "keycap" && NoKey(r.Text)) return 0f; if (r.Part == "keycap") { var cap = KeyCaps.Get(r.Text); if (cap != null) return cap.Width * KeyCaps.ScaleFor(r.Px, cap.Height) + r.Px * 0.15f; return KeyW(KeyLabel(r.Text)) / 26f * r.Px + r.Px * 0.15f; } using var f = new Font(family, r.Px, Style(r), GraphicsUnit.Pixel); return g.MeasureString(r.Text, f, PointF.Empty, fmt).Width; }).ToList();
+        float WidthOf(Run r) { if (r.Part == "icon") return r.Px * 1.15f; if (r.Part == "keycap" && NoKey(r.Text)) return 0f; if (r.Part == "keycap") { var cap = KeyCaps.Get(r.Text); if (cap != null) return cap.Width * KeyCaps.ScaleFor(r.Px, cap.Height) + r.Px * 0.15f; return KeyW(KeyLabel(r.Text)) / 26f * r.Px + r.Px * 0.15f; } using var f = new Font(family, r.Px, Style(r), GraphicsUnit.Pixel); return g.MeasureString(r.Text, f, PointF.Empty, fmt).Width; }
+        var widths = runs.Select(WidthOf).ToList();
         float em = baseFont;
+        if (d.Arr is { On: true } arrRaw)
+        {
+            var A = arrRaw.Clamped(); float gap = A.Gap * unit;
+            var texts = runs.Where(r => r.Part is "text" or "buff").ToList();
+            float textW = texts.Sum(WidthOf), textH = texts.Count > 0 ? texts.Max(r => r.Px) * 1.15f : 0f;
+            float iconPx = baseFont * A.IconScale, keyPx = iconPx * A.KeyRatio;
+            var ks = d.Token("key"); bool keyCap = ks.Mode == "icon";
+            var icR = A.Icon ? new Run("icon", "■", Color.White, false, false, iconPx, d.Token("icon").Dx, d.Token("icon").Dy) : null;
+            var kyR = A.Key && !NoKey(key) ? new Run(keyCap ? "keycap" : "key", key, Parse(ks.Color, Color.White), ks.Weight >= 600, ks.Italic, keyPx, ks.Dx, ks.Dy) : null;
+            float icW = icR is null ? 0 : WidthOf(icR), kyW = kyR is null ? 0 : WidthOf(kyR);
+            var L = AlertLinkedLayout.Compute(A, icR is not null, kyR is not null, icW, iconPx, kyW, keyPx * 1.15f, textW, textH, gap);
+            float ox = W * d.X / 100f - L.Tw / 2 + a.Dx * em, oy = H * d.Y / 100f - L.Th / 2 + a.Dy * em;
+            void Text(Run r, float x, float cy)
+            {
+                var st = Style(r); if (!family.IsStyleAvailable(st)) st = FontStyle.Regular;
+                float emH = family.GetEmHeight(st), asc = family.GetCellAscent(st), tp = cy - r.Px / 2 - (asc - emH) / emH * r.Px;
+                using var path = new GraphicsPath(); path.AddString(r.Text, family, (int)st, r.Px, new PointF(x, tp), fmt);
+                DrawEffect(g, path, d, r, unit); using var fill = new SolidBrush(r.Color); g.FillPath(fill, path);
+            }
+            var steps = new List<(string Id, Action Go)>();
+            if (texts.Count > 0) steps.Add(("text", () => { float x = ox + L.TextX, cy = oy + L.TextY + textH / 2; foreach (var r in texts) { Text(r, x + r.Dx * unit, cy + r.Dy * unit); x += WidthOf(r); } }));
+            if (icR is not null) steps.Add(("icon", () => { var box = new RectangleF(ox + L.IconX + icR.Dx * unit, oy + L.IconY + icR.Dy * unit, icR.Px, icR.Px); BuffSlot.Load(); if (BuffSlot.Image is { } slot) SharpScale.Draw(g, slot, box); if (icon is not null) SharpScale.Draw(g, icon, box); else { using var ph = new SolidBrush(Color.FromArgb(51, 255, 255, 255)); g.FillRectangle(ph, box); } }));
+            if (kyR is not null) steps.Add(("key", () => { float x = ox + L.KeyX + kyR.Dx * unit, cy = oy + L.KeyY + kyR.Px * 1.15f / 2 + kyR.Dy * unit; if (keyCap) DrawKeycap(g, kyR, x, cy); else Text(kyR, x, cy); }));
+            foreach (var s in steps.OrderBy(s => s.Id == A.Front ? 1 : 0)) s.Go();   // stable: the chosen part is drawn last, on top
+            area = new RectangleF(ox, oy, Math.Max(1, L.Tw), L.Th);
+            return Math.Clamp(d.Opacity / 100f * a.Alpha, 0, 1);
+        }
         // layout "stack": the buff's picture on its own row, centred, with the rest centred under it
         var idx = Enumerable.Range(0, runs.Count).ToList();
         var top = idx.Where(k => runs[k].Part == "icon").ToList(); var rest = idx.Where(k => runs[k].Part != "icon").ToList();
