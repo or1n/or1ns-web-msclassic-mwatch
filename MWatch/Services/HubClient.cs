@@ -26,6 +26,8 @@ public sealed class HubClient : IAsyncDisposable
     public event Action<OverlayDesign>? Design;
     public event Action<LivePreview>? Live;
     public event Action<KeyRequest>? KeyAsked;
+    /// <summary>A new HP / MP / EXP reading (raw JSON, the same shape as api/vitals/state), pushed the moment the page posts it.</summary>
+    public event Action<string>? Vitals;
 
     public bool IsConnected { get; private set; }
 
@@ -79,6 +81,7 @@ public sealed class HubClient : IAsyncDisposable
                 case "arm": if (JsonSerializer.Deserialize(data, Json.Default.ArmInfo) is { } a) Arm?.Invoke(a); break;
                 case "alert": if (JsonSerializer.Deserialize(data, Json.Default.OverlayAlert) is { } al) Alert?.Invoke(al); break;
                 case "design": if (JsonSerializer.Deserialize(data, Json.Default.OverlayDesign) is { } d) Design?.Invoke(d); break;
+                case "vitals": Vitals?.Invoke(data); break;
                 case "sendkey": if (JsonSerializer.Deserialize(data, Json.Default.KeyRequest) is { } kr) KeyAsked?.Invoke(kr); break;
                 case "live": if (JsonSerializer.Deserialize(data, Json.Default.LivePreview) is { } lv) Live?.Invoke(lv); break;
             }
