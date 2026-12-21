@@ -30,6 +30,7 @@ public sealed class HubClient : IAsyncDisposable
     public event Action<string>? Vitals;
     /// <summary>The HP/MP alert config the web app saved (raw JSON).</summary>
     public event Action<string>? HpMp;
+    public event Action<string>? HotkeysChanged;
     /// <summary>The page saw the inventory open with this much meso.</summary>
     public event Action<double>? Meso;
     /// <summary>The hub says the training session is paused (true) or running (false).</summary>
@@ -90,6 +91,7 @@ public sealed class HubClient : IAsyncDisposable
                 case "session": { using var sd = JsonDocument.Parse(data); if (sd.RootElement.TryGetProperty("paused", out var pv) && pv.ValueKind is JsonValueKind.True or JsonValueKind.False) SessionPaused?.Invoke(pv.GetBoolean()); break; }
                 case "vitals": Vitals?.Invoke(data); break;
                 case "hpmp": HpMp?.Invoke(data); break;
+                case "hotkeys": HotkeysChanged?.Invoke(data); break;
                 case "inventory": { using var jd = JsonDocument.Parse(data); if (jd.RootElement.TryGetProperty("meso", out var mv) && mv.ValueKind == JsonValueKind.Number) Meso?.Invoke(mv.GetDouble()); break; }
                 case "sendkey": if (JsonSerializer.Deserialize(data, Json.Default.KeyRequest) is { } kr) KeyAsked?.Invoke(kr); break;
                 case "live": if (JsonSerializer.Deserialize(data, Json.Default.LivePreview) is { } lv) Live?.Invoke(lv); break;
@@ -135,6 +137,12 @@ public sealed class HubClient : IAsyncDisposable
     public Task<bool> PressAsync() => PostAsync("api/mwatch/press", "{}");
     public Task<bool> TestAlertAsync() => PostAsync("api/overlay/alert", "{\"text\":\"Recast Test\"}");
     public Task<bool> OpenFolderAsync(string? session) => PostAsync("api/mwatch/open", $"{{\"session\":\"{JsonEncodedText.Encode(session ?? "")}\"}}");
+
+    public async Task<string?> HotkeysConfigAsync()
+    {
+        try { using var r = await _http.GetAsync("api/hotkeys", _cts.Token).ConfigureAwait(false); return r.IsSuccessStatusCode ? await r.Content.ReadAsStringAsync(_cts.Token).ConfigureAwait(false) : null; }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return null; }
+    }
 
     public async Task<string?> HpMpConfigAsync()
     {
