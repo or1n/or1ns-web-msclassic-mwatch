@@ -28,6 +28,12 @@ public sealed class HubClient : IAsyncDisposable
     public event Action<KeyRequest>? KeyAsked;
     /// <summary>A new HP / MP / EXP reading (raw JSON, the same shape as api/vitals/state), pushed the moment the page posts it.</summary>
     public event Action<string>? Vitals;
+    /// <summary>The HP/MP alert config the web app saved (raw JSON).</summary>
+    public event Action<string>? HpMp;
+    /// <summary>The page saw the inventory open with this much meso.</summary>
+    public event Action<double>? Meso;
+    /// <summary>The hub says the training session is paused (true) or running (false).</summary>
+    public event Action<bool>? SessionPaused;
 
     public bool IsConnected { get; private set; }
 
@@ -81,7 +87,10 @@ public sealed class HubClient : IAsyncDisposable
                 case "arm": if (JsonSerializer.Deserialize(data, Json.Default.ArmInfo) is { } a) Arm?.Invoke(a); break;
                 case "alert": if (JsonSerializer.Deserialize(data, Json.Default.OverlayAlert) is { } al) Alert?.Invoke(al); break;
                 case "design": if (JsonSerializer.Deserialize(data, Json.Default.OverlayDesign) is { } d) Design?.Invoke(d); break;
+                case "session": { using var sd = JsonDocument.Parse(data); if (sd.RootElement.TryGetProperty("paused", out var pv) && pv.ValueKind is JsonValueKind.True or JsonValueKind.False) SessionPaused?.Invoke(pv.GetBoolean()); break; }
                 case "vitals": Vitals?.Invoke(data); break;
+                case "hpmp": HpMp?.Invoke(data); break;
+                case "inventory": { using var jd = JsonDocument.Parse(data); if (jd.RootElement.TryGetProperty("meso", out var mv) && mv.ValueKind == JsonValueKind.Number) Meso?.Invoke(mv.GetDouble()); break; }
                 case "sendkey": if (JsonSerializer.Deserialize(data, Json.Default.KeyRequest) is { } kr) KeyAsked?.Invoke(kr); break;
                 case "live": if (JsonSerializer.Deserialize(data, Json.Default.LivePreview) is { } lv) Live?.Invoke(lv); break;
             }
@@ -126,6 +135,12 @@ public sealed class HubClient : IAsyncDisposable
     public Task<bool> PressAsync() => PostAsync("api/mwatch/press", "{}");
     public Task<bool> TestAlertAsync() => PostAsync("api/overlay/alert", "{\"text\":\"Recast Test\"}");
     public Task<bool> OpenFolderAsync(string? session) => PostAsync("api/mwatch/open", $"{{\"session\":\"{JsonEncodedText.Encode(session ?? "")}\"}}");
+
+    public async Task<string?> HpMpConfigAsync()
+    {
+        try { using var r = await _http.GetAsync("api/alerts/hpmp", _cts.Token).ConfigureAwait(false); return r.IsSuccessStatusCode ? await r.Content.ReadAsStringAsync(_cts.Token).ConfigureAwait(false) : null; }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return null; }
+    }
 
     public async Task<OverlayDesign?> DesignAsync()
     {

@@ -35,6 +35,7 @@ public sealed record OverlayDesign
     public float TextDx { get; init; }
     public float TextDy { get; init; }     // row, or stack: the buff picture on top, the rest under it           // seconds on screen
     public Dictionary<string, TokenStyle>? Tokens { get; init; }
+    public ArrLayout? Arr { get; init; }   // linked icon+key layout (M6); null or Arr.On false = the old layout
     // version 1 fields, read once and turned into the v2 ones
     public string? Stroke { get; init; }
     public float? StrokeW { get; init; }

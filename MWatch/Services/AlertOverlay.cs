@@ -9,7 +9,7 @@ namespace MWatch.Services;
 /// </summary>
 public sealed class AlertOverlay : IDisposable
 {
-    private const uint WM_SHOW = Win32.WM_APP + 1, WM_STOP = Win32.WM_APP + 2, WM_LIVE = Win32.WM_APP + 3, WM_SHOW_END = Win32.WM_APP + 4;
+    private const uint WM_SHOW = Win32.WM_APP + 1, WM_STOP = Win32.WM_APP + 2, WM_LIVE = Win32.WM_APP + 3, WM_SHOW_END = Win32.WM_APP + 4, WM_PAUSE = Win32.WM_APP + 5;
     private const int TIMER_FRAME = 1, TIMER_FOLLOW = 2;
 
     private readonly Thread _thread;
@@ -36,6 +36,10 @@ public sealed class AlertOverlay : IDisposable
         _thread.SetApartmentState(ApartmentState.STA);
         _thread.Start();
     }
+
+    private volatile bool _paused;
+    /// <summary>Training session paused: a small PAUSED badge stays on the game window whenever no alert is showing.</summary>
+    public bool Paused { get => _paused; set { if (_paused == value) return; _paused = value; if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, WM_PAUSE, 0, 0); } }
 
     public void SetDesign(OverlayDesign? d) { if (d is not null) _design = d.Upgraded(); }
 
@@ -114,7 +118,9 @@ public sealed class AlertOverlay : IDisposable
                 if (_liveDesign is null) _liveSince = 0;
                 Follow(); Win32.SetTimer(h, TIMER_FRAME, 33, IntPtr.Zero); return 0;
             case Win32.WM_TIMER when w == TIMER_FOLLOW:
-                Follow(); return 0;
+                Follow(); if (_paused && _liveDesign is null && _shownAt == 0) DrawBadge(); return 0;
+            case WM_PAUSE:
+                Follow(); if (_liveDesign is null && _shownAt == 0) IdleDraw(); return 0;
             case Win32.WM_TIMER when w == TIMER_FRAME:
                 if (!Frame()) Win32.KillTimer(h, TIMER_FRAME);
                 return 0;
@@ -133,7 +139,7 @@ public sealed class AlertOverlay : IDisposable
         double t; OverlayDesign d; string buff, key; System.Drawing.Image? icon;
         if (live is not null) { d = live; t = (Environment.TickCount64 - _liveSince) / 1000.0; buff = _liveBuff; key = _liveKey; icon = _liveIcon; }
         else if (_shownAt != 0 && ((t = (Environment.TickCount64 - _shownAt) / 1000.0) <= Math.Max(1, _design.Show) || _hold)) { d = _design; buff = _buff; key = _alertKey ?? Key; icon = _icon; }
-        else { _shownAt = 0; Clear(); return false; }
+        else { _shownAt = 0; IdleDraw(); return false; }
         if (!_visible || _w <= 0 || _h <= 0) return true;
         // only the part of the game window around the text is drawn and sent each frame: smooth animation even at 4K
         var r = Region(d, buff, key, icon);
@@ -143,6 +149,29 @@ public sealed class AlertOverlay : IDisposable
         Push(bmp, (byte)Math.Round(alpha * 255), r);
         _cleared = false;
         return true;
+    }
+
+    private void IdleDraw() { if (_paused) DrawBadge(); else Clear(); }
+
+    /// <summary>Small PAUSED badge in the top-right corner of the game window, whole-number scale.</summary>
+    private void DrawBadge()
+    {
+        if (!_visible || _w <= 0 || _h <= 0) return;
+        int s = Math.Max(1, (int)Math.Round(_h / 1080.0));
+        int bw = 86 * s, bh = 22 * s;
+        using var bmp = new System.Drawing.Bitmap(bw, bh, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        using (var g = System.Drawing.Graphics.FromImage(bmp))
+        {
+            g.Clear(System.Drawing.Color.Transparent);
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+            using (var b = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(200, 20, 20, 20))) g.FillRectangle(b, 0, 0, bw, bh);
+            using (var p = new System.Drawing.Pen(System.Drawing.Color.FromArgb(255, 255, 190, 40), s)) g.DrawRectangle(p, 0, 0, bw - s, bh - s);
+            using var f = new System.Drawing.Font("Tahoma", 12 * s, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Pixel);
+            using var fmt = new System.Drawing.StringFormat { Alignment = System.Drawing.StringAlignment.Center, LineAlignment = System.Drawing.StringAlignment.Center };
+            g.DrawString("PAUSED", f, System.Drawing.Brushes.Gold, new System.Drawing.RectangleF(0, 0, bw, bh), fmt);
+        }
+        Push(bmp, 255, new System.Drawing.Rectangle(Math.Max(0, _w - bw - 12 * s), 12 * s, bw, bh));
+        _cleared = false;
     }
 
     private void Clear()
