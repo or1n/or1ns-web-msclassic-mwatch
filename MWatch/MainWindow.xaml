@@ -119,6 +119,23 @@
 
                 <Pivot x:Name="Sections">
                 <PivotItem Header="Buffs"><StackPanel Spacing="16">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Buff alerts and buffs row (Buff watch area)" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <ItemsControl ItemsSource="{x:Bind Vm.Auras.BuffAuras}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ElementRow">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Padding="0,4">
+                                        <StackPanel><TextBlock Text="{x:Bind Name}" /><TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></StackPanel>
+                                        <Button Grid.Column="1" Content="Test" Command="{x:Bind TestCommand}" />
+                                        <ToggleSwitch Grid.Column="2" IsOn="{x:Bind Enabled, Mode=TwoWay}" OnContent="On" OffContent="Off" MinWidth="0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="The elements are designed on the Maple Watch page; here you can switch one off on this PC or test it over the game." Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
                 <!-- live buffs -->
                 <Border Style="{StaticResource Card}">
                     <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
@@ -168,6 +185,23 @@
 
                 </StackPanel></PivotItem>
                 <PivotItem Header="Vitals"><StackPanel Spacing="16">
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="HP, MP and EXP alerts, vitals panels, map and session (Vitals and Map watch areas)" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <ItemsControl ItemsSource="{x:Bind Vm.Auras.VitalAuras}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ElementRow">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Padding="0,4">
+                                        <StackPanel><TextBlock Text="{x:Bind Name}" /><TextBlock Text="{x:Bind Detail}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" /></StackPanel>
+                                        <Button Grid.Column="1" Content="Test" Command="{x:Bind TestCommand}" />
+                                        <ToggleSwitch Grid.Column="2" IsOn="{x:Bind Enabled, Mode=TwoWay}" OnContent="On" OffContent="Off" MinWidth="0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="The elements are designed on the Maple Watch page; here you can switch one off on this PC or test it over the game." Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
                 <!-- HP, MP and EXP over the game, and the HP and MP alerts (the old Alerts tab) -->
                 <Border Style="{StaticResource Card}">
                     <StackPanel Spacing="12">

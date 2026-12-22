@@ -1,3 +1,4 @@
+using MWatch.Aura;
 using System.Collections.ObjectModel;
 using MWatch.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -24,6 +25,10 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private readonly HubClient _hub;
     private readonly AlertOverlay _overlay;
+    private readonly ElementHost _aura;
+    private volatile bool _v3;
+    /// <summary>The aura lists of the Buffs and Vitals tabs.</summary>
+    public AuraListModel Auras { get; private set; } = null!;
     private readonly AppSettings _settings;
     private readonly DispatcherQueue _ui;
     private readonly DispatcherQueueTimer _clock;
@@ -60,7 +65,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] public partial bool OverlayOn { get; set; }
     [ObservableProperty] public partial bool VitalsOn { get; set; }
     private readonly VitalsOverlay _vitals;
-    partial void OnVitalsOnChanged(bool value) { if (_loading) return; _settings.VitalsOn = value; _settings.Save(); _vitals.Enabled = value; }
+    partial void OnVitalsOnChanged(bool value) { if (_loading) return; _settings.VitalsOn = value; _settings.Save(); ApplyModes(); }
     [ObservableProperty] public partial bool CloseToTray { get; set; }
     [ObservableProperty] public partial bool StartWithWindows { get; set; }
     [ObservableProperty] public partial string LastAlert { get; set; } = "";
@@ -109,9 +114,9 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand] public Task TogglePause() => _sessions.TogglePauseAsync();
     [RelayCommand] public Task ResetSession() => _sessions.ResetAsync();
 
-    public MainViewModel(HubClient hub, AlertOverlay overlay, VitalsOverlay vitals, AppSettings settings)
+    public MainViewModel(HubClient hub, AlertOverlay overlay, VitalsOverlay vitals, AppSettings settings, ElementHost aura)
     {
-        _hub = hub; _overlay = overlay; _vitals = vitals; _settings = settings;
+        _hub = hub; _overlay = overlay; _vitals = vitals; _settings = settings; _aura = aura;
         VitalsOn = settings.VitalsOn; vitals.Enabled = VitalsOn;
         _ui = DispatcherQueue.GetForCurrentThread();
         WindowTitle = settings.WindowTitle; OverlayOn = settings.OverlayOn; CloseToTray = settings.CloseToTray;
@@ -128,7 +133,9 @@ public sealed partial class MainViewModel : ObservableObject
 
         _vitalAlerts = new VitalAlerts(overlay); _sessions = new SessionLink(hub);
         _sessions.Logged += m => _ui.TryEnqueue(() => SessionLog = $"{DateTime.Now:HH:mm:ss}  {m}");
-        hub.Vitals += _vitalAlerts.Push;
+        hub.Vitals += j => { if (!_v3) _vitalAlerts.Push(j); };
+        Auras = new AuraListModel(aura, settings, _ui); aura.Overlay.GameTitle = WindowTitle; aura.Overlay.Enabled = false;
+        aura.ActiveChanged += v3 => { _v3 = v3; ApplyModes(); };
         hub.HpMp += j => { _vitalAlerts.SetConfig(j); _ui.TryEnqueue(() => HpMpText = "HP and MP alerts follow the Vitals tab of the Maple Watch page"); };
         hub.SessionPaused += p => { _sessions.Paused = p; _overlay.Paused = p; _ui.TryEnqueue(() => { SessionPaused = p; PauseButtonText = PauseText(p); PauseStateText = p ? "Paused: nothing is counted" : "Running"; }); };
         hub.Meso += m => _ = _sessions.SendMesoAsync(m);
@@ -145,7 +152,7 @@ public sealed partial class MainViewModel : ObservableObject
         hub.Design += d => _overlay.SetDesign(d);
         hub.Live += lv => _overlay.Live(lv);
         // alerts go straight to the overlay thread from the stream (not through the window's queue, which can be busy); only the label waits for the window
-        hub.Alert += al => { if (al.Clear) { _overlay.Hide(al.Buff); return; } if (string.IsNullOrEmpty(al.Text)) return; _overlay.Show(al.Text!, al.Buff, al.Icon, al.Key, al.Hold); _ui.TryEnqueue(() => LastAlert = al.Text); };
+        hub.Alert += al => { if (_v3) return; if (al.Clear) { _overlay.Hide(al.Buff); return; } if (string.IsNullOrEmpty(al.Text)) return; _overlay.Show(al.Text!, al.Buff, al.Icon, al.Key, al.Hold); _ui.TryEnqueue(() => LastAlert = al.Text); };
 
         _clock = _ui.CreateTimer();
         _clock.Interval = TimeSpan.FromMilliseconds(500);
@@ -286,8 +293,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedChanged(BuffRow? value) => RecordCommand.NotifyCanExecuteChanged();
     partial void OnPageOkChanged(bool value) => RecordCommand.NotifyCanExecuteChanged();
-    partial void OnWindowTitleChanged(string value) { if (_loading) return; _settings.WindowTitle = value.Trim(); _settings.Save(); _overlay.GameTitle = _settings.WindowTitle; Keys2.GameTitle = _settings.WindowTitle; _vitals.GameTitle = _settings.WindowTitle; _vitals.ResetGame(); _overlay.ResetGame(); }
-    partial void OnOverlayOnChanged(bool value) { if (_loading) return; _settings.OverlayOn = value; _settings.Save(); _overlay.Enabled = value; }
+    partial void OnWindowTitleChanged(string value) { if (_loading) return; _settings.WindowTitle = value.Trim(); _settings.Save(); _overlay.GameTitle = _settings.WindowTitle; _aura.Overlay.GameTitle = _settings.WindowTitle; _aura.Overlay.ResetGame(); Keys2.GameTitle = _settings.WindowTitle; _vitals.GameTitle = _settings.WindowTitle; _vitals.ResetGame(); _overlay.ResetGame(); }
+    partial void OnOverlayOnChanged(bool value) { if (_loading) return; _settings.OverlayOn = value; _settings.Save(); ApplyModes(); }
     partial void OnCloseToTrayChanged(bool value) { if (_loading) return; _settings.CloseToTray = value; _settings.Save(); }
+    /// <summary>One set of windows is on: the aura window when a v3 document is in use, else the old alert and vitals windows.</summary>
+    private void ApplyModes() { _overlay.Enabled = OverlayOn && !_v3; _vitals.Enabled = VitalsOn && !_v3; _aura.Overlay.Enabled = OverlayOn && _v3; }
     partial void OnStartWithWindowsChanged(bool value) { if (!_loading) AppSettings.StartWithWindows = value; }
 }

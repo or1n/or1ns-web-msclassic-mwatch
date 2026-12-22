@@ -16,6 +16,7 @@ public partial class App : Application
     private HubClient? _hub;
     private AlertOverlay? _overlay;
     private VitalsOverlay? _vitals;
+    private MWatch.Aura.ElementHost? _aura;
 
     public App() => InitializeComponent();
 
@@ -35,9 +36,10 @@ public partial class App : Application
         _hub = new HubClient();
         _overlay = new AlertOverlay();
         _vitals = new VitalsOverlay();
-        var vm = new MainViewModel(_hub, _overlay, _vitals, settings);
+        _aura = new MWatch.Aura.ElementHost(_hub, settings);
+        var vm = new MainViewModel(_hub, _overlay, _vitals, settings, _aura);
         _window = new MainWindow(vm);
-        _window.Closed += async (_, _) => { _overlay.Dispose(); _vitals.Dispose(); await _hub.DisposeAsync(); };
+        _window.Closed += async (_, _) => { _overlay.Dispose(); _vitals.Dispose(); _aura.Dispose(); await _hub.DisposeAsync(); };
 
         // a second start asks this one to show its window
         var ui = _window.DispatcherQueue;

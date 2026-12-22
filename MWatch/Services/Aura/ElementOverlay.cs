@@ -1,0 +1,199 @@
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using MWatch.Services;
+
+namespace MWatch.Aura;
+
+/// <summary>
+/// The one see-through, click-through window over the game (OVERLAY-SPEC section 7): every element is a layer inside it, drawn back to front in list order.
+/// One window = one Z-order, one DPI decision and one redraw loop. A 50 ms timer (20 a second at most) evaluates the triggers on the newest readings;
+/// a frame is drawn only when the active set or a reading changed, or an active aura is animated. Only the area around the active auras is pushed.
+/// It never takes focus or clicks and does not touch the game.
+/// </summary>
+public sealed class ElementOverlay : IDisposable
+{
+    private const uint WM_STOP = Win32.WM_APP + 2;
+    private const int TIMER_TICK = 1, TIMER_FOLLOW = 2;
+    private readonly Thread _thread;
+    private readonly Win32.WndProc _proc;
+    private IntPtr _hwnd, _game;
+    private bool _visible, _drawn;
+    private int _w, _h, _gx, _gy, _lastVer = -1, _lastW;
+    private ulong _lastMask;
+    private readonly int[] _act = new int[ElementDoc.MaxElements];
+    private readonly ElementDraw?[] _pool = new ElementDraw?[ElementDoc.MaxElements];
+    private Bitmap? _bmp, _layer;
+    private Rectangle _bmpRegion;
+    private readonly TextValues _vals = new();
+
+    public ElementEngine Engine { get; } = new();
+    public ElementFeed Feed { get; }
+    public string GameTitle { get; set; } = "MapleStory";
+    public volatile bool Enabled = true;
+    public bool GameFound { get; private set; }
+    /// <summary>The start key shown for {key} when a buff has none.</summary>
+    public string Key { get; set; } = "";
+
+    public ElementOverlay()
+    {
+        Feed = new ElementFeed(Engine);
+        _proc = WndProc;
+        _thread = new Thread(Run) { IsBackground = true, Name = "MWatch elements" };
+        _thread.SetApartmentState(ApartmentState.STA);
+        _thread.Start();
+    }
+
+    public void SetDoc(ElementDoc? doc) { lock (Engine.Gate) Engine.SetDoc(doc); }
+    public void SetOff(string id, bool off) { lock (Engine.Gate) Engine.SetOff(id, off); }
+    /// <summary>Shows the aura for 6 seconds whatever its trigger says.</summary>
+    public void TestFire(string id) { lock (Engine.Gate) Engine.Force(id, Environment.TickCount64, 6000); }
+    public void ResetGame() => _game = IntPtr.Zero;
+
+    private void Run()
+    {
+        var inst = Win32.GetModuleHandle(null);
+        var wc = new Win32.WNDCLASSEX { Size = (uint)Marshal.SizeOf<Win32.WNDCLASSEX>(), WndProc = Marshal.GetFunctionPointerForDelegate(_proc), Instance = inst, ClassName = "MWatchElements" };
+        Win32.RegisterClassExW(ref wc);
+        _hwnd = Win32.CreateWindowExW(Win32.WS_EX_LAYERED | Win32.WS_EX_TRANSPARENT | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_NOACTIVATE | Win32.WS_EX_TOPMOST,
+            wc.ClassName, "MWatch elements", Win32.WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, inst, IntPtr.Zero);
+        Win32.SetTimer(_hwnd, TIMER_FOLLOW, 500, IntPtr.Zero);
+        Win32.SetTimer(_hwnd, TIMER_TICK, 50, IntPtr.Zero);
+        while (Win32.GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0) { Win32.TranslateMessage(ref msg); Win32.DispatchMessageW(ref msg); }
+    }
+
+    private IntPtr WndProc(IntPtr h, uint msg, IntPtr w, IntPtr l)
+    {
+        switch (msg)
+        {
+            case Win32.WM_TIMER when w == TIMER_FOLLOW: Follow(); return 0;
+            case Win32.WM_TIMER when w == TIMER_TICK: try { Tick(); } catch (Exception ex) when (ex is ArgumentException or ExternalException or InvalidOperationException or OutOfMemoryException) { _lastVer = -1; } return 0;
+            case WM_STOP: Win32.DestroyWindow(h); return 0;
+            case Win32.WM_DESTROY: Win32.PostQuitMessage(0); return 0;
+        }
+        return Win32.DefWindowProcW(h, msg, w, l);
+    }
+
+    private void Tick()
+    {
+        var doc = Engine.Doc;
+        if (!_visible || !Enabled || doc is null || _w <= 0 || _h <= 0) { if (_drawn) Clear(); _lastVer = -1; return; }
+        long now = Environment.TickCount64; int n, ver;
+        lock (Engine.Gate) { n = Engine.Evaluate(now, _act); ver = Engine.Version; }
+        ulong mask = 0; bool anim = false;
+        for (int k = 0; k < n; k++) { mask |= 1UL << _act[k]; var f = doc.Elements[_act[k]].Fx.Anim; anim |= f.MainKind != "none" || f.StartMs > 0 && f.StartKind != "none" && Engine.ElapsedMs(_act[k], now) < f.StartMs || Engine.FinishAt(_act[k]) is not null; }
+        if (n == 0) { if (_drawn) Clear(); _lastMask = 0; _lastVer = ver; return; }
+        if (mask == _lastMask && ver == _lastVer && !anim && _w == _lastW) return;
+        _lastMask = mask; _lastVer = ver; _lastW = _w;
+        Frame(doc, n, now);
+    }
+
+    private void Frame(ElementDoc doc, int n, long now)
+    {
+        var vit = Feed.Vitals; var buffs = Feed.Buffs; int on = 0; foreach (var b in buffs) if (b.Cls == "on") on++;
+        var placed = ElementLayout.LayoutDocument(doc, _w, _h, Math.Max(1, on)); Rectangle region = Rectangle.Empty;
+        for (int k = 0; k < n; k++)
+        {
+            int i = _act[k]; var e = doc.Elements[i]; if (!placed.TryGetValue(e.Id, out var pl)) { _act[k] = -1; continue; }
+            var d = _pool[i] ??= new ElementDraw();
+            d.El = e; d.Placed = pl; d.Alone = placed.TryGetValue(e.Id + "-buffs", out var al) ? al.Box : null; d.Vitals = vit; d.AreaH = _h;
+            double t = Engine.ElapsedMs(i, now); double iconH = pl.Parts.TryGetValue("icon", out var ib) ? ib[3] : pl.Box[3];
+            d.Anim = ElementAnim.At(e.Fx.Anim, t, Engine.FinishAt(i), iconH);
+            Fill(d, e, vit, buffs, now);
+            var r = ElementRender.Region(d, _w, _h); region = region.IsEmpty ? r : Rectangle.Union(region, r);
+        }
+        if (region.Width < 1 || region.Height < 1) { if (_drawn) Clear(); return; }
+        if (_bmp is null || _bmp.Width != region.Width || _bmp.Height != region.Height) { _bmp?.Dispose(); _layer?.Dispose(); _bmp = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppPArgb); _layer = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppPArgb); }
+        using (var g = Graphics.FromImage(_bmp))
+        {
+            g.Clear(Color.Transparent); g.TranslateTransform(-region.X, -region.Y);
+            for (int k = 0; k < n; k++) if (_act[k] >= 0) ElementRender.Draw(g, _pool[_act[k]]!, _layer!, region);
+        }
+        Push(_bmp, region); _drawn = true;
+    }
+
+    private static string Num(double? v) => v is { } x ? x.ToString("N0", CultureInfo.InvariantCulture) : "--";
+    private static string Clock(double? ms) { if (ms is not { } m || m < 0) return "--"; var s = (long)(m / 1000); return $"{s / 3600}:{s / 60 % 60:00}:{s % 60:00}"; }
+
+    /// <summary>Resolves the buff, key, icon, text, info rows and buffs row of one element (strings are rebuilt here; one frame at most 20 times a second).</summary>
+    private void Fill(ElementDraw d, Element e, VitalsReading? vit, BuffInfo[] list, long now)
+    {
+        var map = Engine.R.Map; BuffInfo? buff = null; int want = e.Trigger?.BuffId ?? -1;
+        if (e.IsAlert)
+        {
+            if (want >= 0) { foreach (var b in list) if (b.I == want) { buff = b; break; } }
+            else { int lost = Feed.LastLost; foreach (var b in list) if (b.I == lost) { buff = b; break; } buff ??= list.FirstOrDefault(); }
+        }
+        d.Key = buff?.Hotkey is { Length: > 0 } hk ? (hk == " " ? "Space" : hk) : Key;
+        if (buff is null && d.Key.Length == 0) d.Key = "F";
+        d.Icon = buff?.Icon is { Length: > 0 } ic ? Icons.Cached(ic, out _) : null;
+        if (buff?.Icon is { Length: > 0 } ic2 && d.Icon is null) Icons.Warm([ic2]);
+        var v = _vals; v.Buff = buff?.Name ?? "Haste"; v.Key = d.Key;
+        v.Hp = vit?.Hp is { } h ? $"{h.Pct.ToString("0", CultureInfo.InvariantCulture)}%" : "--";
+        v.Mp = vit?.Mp is { } m ? $"{m.Pct.ToString("0", CultureInfo.InvariantCulture)}%" : "--";
+        v.Exp = vit?.ExpPct is { } x ? x.ToString("0.##", CultureInfo.InvariantCulture) + "%" : "--";
+        v.PerHour = Num(vit?.PerHour); v.Eta = ElementRenderText.Eta(vit?.EtaMs); v.Map = map ?? "--";
+        d.Vals = v;
+        if (e.IsAlert) return;
+        var rows = new List<(string, string)>();
+        foreach (var r in (e.Show!.Details ? e.Details! : []).Concat(e.Show.Map ? ["map"] : []))
+            rows.Add(r switch
+            {
+                "perhour" => ("EXP/hr", Num(vit?.PerHour)), "gained" => ("Gained", Num(vit?.Gained)), "levelups" => ("Level-ups", vit?.LevelUps is { } lu ? lu.ToString("0.##", CultureInfo.InvariantCulture) : "--"),
+                "ttl" => ("To level", ElementRenderText.Eta(vit?.EtaMs)), "left" => ("Left", Num(vit?.Remaining)),
+                "session" => ("Session", Clock(vit?.SessionMs ?? vit?.ElapsedMs) + (vit?.SessionStateText == "paused" ? " (paused)" : "")), _ => ("Map", map ?? "--"),
+            });
+        d.Rows = [.. rows]; d.Buffs.Clear();
+        if (e.Show!.Buffs)
+            foreach (var b in list) if (b.Cls == "on") d.Buffs.Add((b.Icon is { Length: > 0 } u ? Icons.Cached(u, out _) : null, SecsLeftOrNaN(b)));
+    }
+    private static double SecsLeftOrNaN(BuffInfo b) => ElementFeed.SecsLeft(b.Status);
+
+    private void Clear()
+    {
+        using var bmp = new Bitmap(1, 1, PixelFormat.Format32bppPArgb);
+        Push(bmp, new Rectangle(0, 0, 1, 1)); _drawn = false;
+    }
+
+    private void Push(Bitmap bmp, Rectangle at)
+    {
+        var screen = GetDC(IntPtr.Zero); var mem = Win32.CreateCompatibleDC(screen);
+        var hb = bmp.GetHbitmap(Color.FromArgb(0)); var old = Win32.SelectObject(mem, hb);
+        try
+        {
+            var size = new SIZE { cx = at.Width, cy = at.Height }; var src = new Win32.POINT(); var blend = new BLENDFUNCTION { BlendOp = 0, SourceConstantAlpha = 255, AlphaFormat = 1 };
+            var dst = new Win32.POINT { X = _gx + at.X, Y = _gy + at.Y };
+            UpdateLayeredWindow(_hwnd, screen, ref dst, ref size, mem, ref src, 0, ref blend, 2);
+        }
+        finally { Win32.SelectObject(mem, old); Win32.DeleteObject(hb); Win32.DeleteDC(mem); ReleaseDC(IntPtr.Zero, screen); }
+    }
+
+    /// <summary>Sits exactly on the game's client area, or hides when the game is closed, minimised or the overlay is off.</summary>
+    private void Follow()
+    {
+        if (_game == IntPtr.Zero || !Win32.IsWindow(_game) || Win32.IsIconic(_game)) _game = Win32.FindWindowByTitle(GameTitle);
+        GameFound = _game != IntPtr.Zero;
+        if (!GameFound || !Enabled || !Win32.GetClientRect(_game, out var rc) || rc.Right <= 0 || rc.Bottom <= 0)
+        {
+            if (_visible) { Win32.ShowWindow(_hwnd, Win32.SW_HIDE); _visible = false; _drawn = false; }
+            return;
+        }
+        var p = new Win32.POINT(); Win32.ClientToScreen(_game, ref p);
+        _w = rc.Right; _h = rc.Bottom; _gx = p.X; _gy = p.Y;
+        Win32.SetWindowPos(_hwnd, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOACTIVATE | Win32.SWP_SHOWWINDOW | 0x0001 | 0x0002);
+        _visible = true;
+    }
+
+    public void Dispose()
+    {
+        if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, WM_STOP, 0, 0);
+        _thread.Join(1000); _bmp?.Dispose(); _layer?.Dispose();
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct SIZE { public int cx, cy; }
+    [StructLayout(LayoutKind.Sequential, Pack = 1)] private struct BLENDFUNCTION { public byte BlendOp, BlendFlags, SourceConstantAlpha, AlphaFormat; }
+    [DllImport("user32.dll")] private static extern bool UpdateLayeredWindow(IntPtr hwnd, IntPtr hdcDst, ref Win32.POINT pptDst, ref SIZE psize, IntPtr hdcSrc, ref Win32.POINT pptSrc, uint crKey, ref BLENDFUNCTION pblend, uint dwFlags);
+    [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+}
