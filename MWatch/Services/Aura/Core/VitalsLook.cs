@@ -5,10 +5,11 @@ namespace MWatch.Aura;
 /// <summary>The vitals bar look (element.look.*): options, presets and the pure layout of one bar block. Same as hub/formulas/vitals-look.mjs (options and presets in vitals-look.json), checked against vitals-look-vectors.json.</summary>
 public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string Gradient, string LabelPos, string ValuePos, string PercentPos, int LabelSize, int ValueSize, int BarHeight, int Gap, bool Stripes)
 {
-    public static readonly string[] Gradients = { "off", "panel", "top" }, LabelPositions = { "inside", "above", "left", "hidden" }, ValuePositions = { "inside", "above", "right", "hidden" }, PercentPositions = { "inside", "top", "beside", "hidden" };
+    public static readonly string[] Gradients = { "off", "panel", "top", "white" }, LabelPositions = { "inside", "above", "left", "hidden" }, ValuePositions = { "inside", "above", "right", "hidden" }, PercentPositions = { "inside", "top", "beside", "hidden" };
     public static readonly Dictionary<string, VitalsLook> Presets = new()
     {
         ["game"] = new("game", true, true, "panel", "above", "above", "hidden", 1, 1, 1, 1, true),
+        ["white"] = new("white", true, true, "white", "above", "above", "hidden", 1, 1, 1, 1, true),
         ["compact"] = new("compact", false, false, "panel", "inside", "inside", "inside", 1, 1, 1, 1, true),
         ["minimal"] = new("minimal", false, false, "off", "hidden", "hidden", "inside", 1, 1, 1, 1, false),
         ["top-strip"] = new("top-strip", false, false, "top", "left", "right", "top", 1, 1, 1, 2, false),
@@ -24,7 +25,7 @@ public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string 
     public static VitalsLook Normalize(JsonElement? raw)
     {
         if (raw is not { ValueKind: JsonValueKind.Object } o) return Game;
-        string preset = Pick(o, "preset", new[] { "game", "compact", "minimal", "top-strip", "outline-only", "custom" }, "game"), basis = Presets.ContainsKey(preset) ? preset : "game"; var b = Presets[basis];
+        string preset = Pick(o, "preset", new[] { "game", "white", "compact", "minimal", "top-strip", "outline-only", "custom" }, "game"), basis = Presets.ContainsKey(preset) ? preset : "game"; var b = Presets[basis];
         return new VitalsLook(preset, Bool(o, "frame", b.Frame), Bool(o, "outline", b.Outline), Pick(o, "gradient", Gradients, b.Gradient), Pick(o, "labelPos", LabelPositions, b.LabelPos), Pick(o, "valuePos", ValuePositions, b.ValuePos), Pick(o, "percentPos", PercentPositions, b.PercentPos),
             Whole(o, "labelSize", 1, 3, b.LabelSize), Whole(o, "valueSize", 1, 3, b.ValueSize), Whole(o, "barHeight", 1, 3, b.BarHeight), Whole(o, "gap", 0, 8, b.Gap), Bool(o, "stripes", b.Stripes));
     }

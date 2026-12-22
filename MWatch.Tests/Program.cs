@@ -101,6 +101,9 @@ using (var ld = JsonDocument.Parse(File.ReadAllText(Path.Combine(tdir, "overlay-
 }
 
 MWatch.Tests.V4Tests.Run(tdir, Check);
+MWatch.Tests.VitalsTests.Run(Check);
+MWatch.Tests.PanelTests.Run(tdir, Check);
+MWatch.Tests.HpMpTests.Run(tdir, Check);
 
 // ---- document parse: v2 text is refused (the caller falls back to ?v=2) ----
 Check(AuraDoc.Parse("{\"v\":2,\"design\":{}}") is null, "v2 document is not a v3 document");

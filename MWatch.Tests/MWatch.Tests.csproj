@@ -12,5 +12,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\MWatch\Services\Aura\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+    <Compile Include="..\MWatch\Services\VitalsReading.cs" Link="Core\VitalsReading.cs" />
   </ItemGroup>
 </Project>

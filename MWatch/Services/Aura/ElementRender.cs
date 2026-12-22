@@ -19,7 +19,9 @@ internal sealed class ElementDraw
     public VitalsReading? Vitals;
     public (string Label, string Value)[] Rows = [];
     public List<(Image? Img, double Left)> Buffs = [];
-    public double AreaH;
+    public double AreaH, AreaW;
+    /// <summary>The panel's placement this frame (panels only).</summary>
+    public PanelPlan? Plan;
     /// <summary>Box of the panel's own buffs row (buffsAttach alone), or null.</summary>
     public double[]? Alone;
 }
@@ -37,7 +39,10 @@ internal static class ElementRender
     public static Rectangle Region(ElementDraw d, int areaW, int areaH)
     {
         var b = d.Placed.Box; double pad = 0.12 * Math.Max(b[2], b[3]) + 0.03 * areaH + (d.El.Fx.GlowOn ? 0.03 * areaH * (0.5 + d.El.Fx.GlowStrength / 100) : 0) + (d.El.Fx.OutlineOn ? d.El.Fx.OutlineWidth * areaH / 1080 : 0);
-        return Rectangle.Intersect(Rectangle.Round(new RectangleF((float)(b[0] - pad), (float)(b[1] - pad), (float)(b[2] + 2 * pad), (float)(b[3] + 2 * pad))), new Rectangle(0, 0, areaW, areaH));
+        var r = new RectangleF((float)b[0], (float)b[1], (float)b[2], (float)b[3]);
+        if (d.Plan is { } plan && plan.Bounds is { IsEmpty: false } pb) r = RectangleF.Union(r, pb);   // the panel can be wider than its layout box, the buffs row can sit elsewhere
+        r.Inflate((float)pad, (float)pad);
+        return Rectangle.Intersect(Rectangle.Round(r), new Rectangle(0, 0, areaW, areaH));
     }
 
     public static void Draw(Graphics g, ElementDraw d, Bitmap layer, Rectangle region)
@@ -80,7 +85,7 @@ internal static class ElementRender
         var saved = g.Save();
         g.TranslateTransform(cx + (float)d.Anim.Dx, cy + (float)d.Anim.Dy); g.ScaleTransform((float)d.Anim.Scale, (float)d.Anim.Scale); g.TranslateTransform(-cx, -cy);
         var P = d.Placed.Parts; var p = d.El.Parts;
-        if (d.El.IsAlert) Alert(g, d, P, p); else Panel(g, d, P);
+        if (d.El.IsAlert) Alert(g, d, P, p); else Panel(g, d);
         g.Restore(saved);
     }
 
@@ -94,23 +99,10 @@ internal static class ElementRender
         if (P.TryGetValue("key", out var kb) && p.Key is { } ky && d.Key.Length > 0) Key(g, d.Key, kb, ky, d.AreaH * (p.Text?.Size ?? 4) / 100 * d.El.Scale);
     }
 
-    private static void Panel(Graphics g, ElementDraw d, IReadOnlyDictionary<string, double[]> P)
+    private static void Panel(Graphics g, ElementDraw d)
     {
-        var el = d.El; var sh = el.Show!; var look = el.Look;
-        if (P.TryGetValue("bar", out var bb))
-        {
-            var stats = new List<string>(); if (sh.Hp) stats.Add("hp"); if (sh.Mp) stats.Add("mp"); if (sh.Exp) stats.Add("exp"); string style = el.Parts.Bar?.Style ?? "game";
-            double h = bb[3] / (stats.Count + (stats.Count - 1) * 0.25), step = h * 1.25;
-            for (int i = 0; i < stats.Count; i++) GameBar(g, new RectangleF((float)bb[0], (float)(bb[1] + i * step), (float)bb[2], (float)h), stats[i], d, style, el.Parts.Bar?.Look ?? look);
-        }
-        if (P.TryGetValue("text", out var ib) && d.Rows.Length > 0)
-        {
-            double px = d.AreaH * (el.Parts.Text?.Size ?? 4) / 100 * el.Scale; int k = Math.Max(1, (int)Math.Round(px / 9));
-            AuraInfo.Draw(g, (int)Math.Round(ib[0]), (int)Math.Round(ib[1]), (int)Math.Round(ib[2]), d.Rows, k, el.InfoLabels);
-        }
-        var rb = P.TryGetValue("buffs", out var pb) ? pb : d.Alone;
-        if (rb is not null && d.Buffs.Count > 0)
-            AuraBuffsRow.Draw(g, (int)Math.Round(rb[0]), (int)Math.Round(rb[1]), (int)Math.Round(rb[2]), d.Buffs, Math.Max(8, (int)Math.Round(rb[3])), !sh.AnyBesidesBuffs);
+        var el = d.El; string style = el.Parts.Bar?.Style ?? "game";
+        (d.Plan ?? PanelPlan.Make(d)).Draw(g, d, (gg, rf, stat) => GameBar(gg, rf, stat, d, style, el.Parts.Bar?.Look ?? el.Look, false));
     }
 
     private static void Slot(Graphics g, Image? img, RectangleF r, string border, float opacity)
@@ -153,19 +145,19 @@ internal static class ElementRender
     }
 
     /// <summary>One gauge in a box: the game's own look (as AuraRender's status bar) when its pictures are loaded and the style is "game", else a plain gauge.</summary>
-    private static void GameBar(Graphics g, RectangleF rf, string stat, ElementDraw d, string style, VitalsLook? look = null)
+    private static void GameBar(Graphics g, RectangleF rf, string stat, ElementDraw d, string style, VitalsLook? look = null, bool backdrop = true)
     {
         var v = d.Vitals;
         double? pct = stat switch { "hp" => v?.Hp?.Pct, "mp" => v?.Mp?.Pct, "exp" => v?.ExpPct, _ => null };
-        if (style == "game" && pct is { } gp && AuraRender.GameBar(g, rf, stat, gp, v, look ?? VitalsLook.Game)) return;
-        using (var back = new SolidBrush(Color.FromArgb(style == "plain" ? 140 : 200, 20, 20, 24))) g.FillRectangle(back, rf);
+        if (style == "game" && pct is { } gp && AuraRender.GameBar(g, rf, stat, gp, v, look ?? VitalsLook.Game, backdrop)) return;
+        using (var back = new SolidBrush(PanelSkin.C(PanelRules.Trough))) g.FillRectangle(back, rf);
         if (pct is { } pc)
         {
             Color c = stat == "hp" ? Color.FromArgb(232, 51, 74) : stat == "mp" ? Color.FromArgb(58, 140, 240) : Color.FromArgb(240, 200, 60);
             var f = new RectangleF(rf.X + 1, rf.Y + 1, Math.Max(0, (rf.Width - 2) * (float)Math.Clamp(pc, 0, 100) / 100f), Math.Max(0, rf.Height - 2));
             using var fb = new SolidBrush(c); if (f.Width > 0) g.FillRectangle(fb, f);
         }
-        using var pen = new Pen(Color.FromArgb(200, 255, 255, 255), Math.Max(1, (float)(d.AreaH / 1080))); g.DrawRectangle(pen, rf.X, rf.Y, rf.Width, rf.Height);
+        using var pen = new Pen(Color.White, Math.Max(1, (float)(d.AreaH / 1080))); g.DrawRectangle(pen, rf.X, rf.Y, rf.Width, rf.Height);
         string label = pct is { } q ? q.ToString("0", CultureInfo.InvariantCulture) + "%" : "--";
         DrawString(g, label, rf, Math.Max(7, rf.Height * 0.7f), "maple", 700, Color.White, "outline", Color.Black, 1);
     }

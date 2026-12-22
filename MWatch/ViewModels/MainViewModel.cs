@@ -135,7 +135,7 @@ public sealed partial class MainViewModel : ObservableObject
         _sessions.Logged += m => _ui.TryEnqueue(() => SessionLog = $"{DateTime.Now:HH:mm:ss}  {m}");
         hub.Vitals += j => { if (!_v3) _vitalAlerts.Push(j); };
         Auras = new AuraListModel(aura, settings, _ui); aura.Overlay.GameTitle = WindowTitle; aura.Overlay.Enabled = false;
-        aura.ActiveChanged += v3 => { _v3 = v3; ApplyModes(); };
+        aura.ActiveChanged += v3 => { _v3 = v3; _vitalAlerts.Reset(); ApplyModes(); };
         hub.HpMp += j => { _vitalAlerts.SetConfig(j); _ui.TryEnqueue(() => HpMpText = "HP and MP alerts follow the Vitals tab of the Maple Watch page"); };
         hub.SessionPaused += p => { _sessions.Paused = p; _overlay.Paused = p; _ui.TryEnqueue(() => { SessionPaused = p; PauseButtonText = PauseText(p); PauseStateText = p ? "Paused: nothing is counted" : "Running"; }); };
         hub.Meso += m => _ = _sessions.SendMesoAsync(m);

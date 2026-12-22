@@ -1,9 +1,6 @@
-using System.Text.Json;
+using MWatch.Aura;
 
 namespace MWatch.Services;
-
-/// <summary>One gauge's alert as the web app saves it: below <c>Below</c> percent show the alert with the chosen picture and key hint.</summary>
-public sealed record GaugeAlert(bool On, double Below, string? Icon, string? Key, string? Text);
 
 /// <summary>
 /// HP and MP alerts. They use the same alert window and key hint as a buff alert (AlertOverlay.Show with hold, AlertOverlay.Hide on recovery);
@@ -16,7 +13,7 @@ public sealed class VitalAlerts
     private readonly AlertOverlay _overlay;
     private readonly object _lock = new();
     private readonly Dictionary<string, bool> _active = new() { ["hp"] = false, ["mp"] = false };
-    private readonly Dictionary<string, GaugeAlert> _cfg = new() { ["hp"] = new(false, 30, null, null, null), ["mp"] = new(false, 20, null, null, null) };
+    private readonly HpMpConfig _cfg = new();
 
     public VitalAlerts(AlertOverlay overlay) => _overlay = overlay;
 
@@ -25,23 +22,18 @@ public sealed class VitalAlerts
 
     public void SetConfig(string json)
     {
-        try
-        {
-            using var d = JsonDocument.Parse(json); var r = d.RootElement;
-            if (r.TryGetProperty("hpmp", out var inner)) r = inner;
-            lock (_lock)
-                foreach (var k in new[] { "hp", "mp" })
-                {
-                    if (!r.TryGetProperty(k, out var g) || g.ValueKind != JsonValueKind.Object) continue;
-                    string? S(string n) => g.TryGetProperty(n, out var v) ? v.ValueKind == JsonValueKind.String ? v.GetString() : v.ValueKind == JsonValueKind.Number ? v.GetRawText() : null : null;
-                    bool on = g.TryGetProperty("on", out var o) ? o.ValueKind == JsonValueKind.True : g.TryGetProperty("enabled", out var e) && e.ValueKind == JsonValueKind.True;
-                    double th = g.TryGetProperty("below", out var b) && b.ValueKind == JsonValueKind.Number ? b.GetDouble() : g.TryGetProperty("threshold", out var t) && t.ValueKind == JsonValueKind.Number ? t.GetDouble() : _cfg[k].Below;
-                    var icon = S("icon") ?? (S("itemId") is { } id ? "/data/icons/game/" + id + ".png" : null);
-                    _cfg[k] = new GaugeAlert(on, Math.Clamp(th, 1, 99), icon, S("key"), S("text"));
-                    if (!on && _active[k]) { _active[k] = false; _overlay.Hide(Tag(k)); }
-                }
-        }
-        catch (JsonException) { /* a malformed config keeps the old one */ }
+        _cfg.Set(json);
+        lock (_lock)
+            foreach (var k in new[] { "hp", "mp" })
+                if (!_cfg.Get(k).On && _active[k]) { _active[k] = false; _overlay.Hide(Tag(k)); }
+    }
+
+    /// <summary>Drops any raised alert (the element overlay takes over, or hands back).</summary>
+    public void Reset()
+    {
+        lock (_lock)
+            foreach (var k in new[] { "hp", "mp" })
+                if (_active[k]) { _active[k] = false; _overlay.Hide(Tag(k)); }
     }
 
     private static string Tag(string k) => k.ToUpperInvariant();
@@ -58,7 +50,7 @@ public sealed class VitalAlerts
     {
         if (bar is null) return;
         GaugeAlert c; bool was;
-        lock (_lock) { c = _cfg[k]; was = _active[k]; }
+        c = _cfg.Get(k); lock (_lock) was = _active[k];
         if (!c.On) return;
         bool now = Decide(was, bar.Pct, c.Below);
         if (now == was) return;

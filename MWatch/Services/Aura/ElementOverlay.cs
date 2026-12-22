@@ -29,6 +29,15 @@ public sealed class ElementOverlay : IDisposable
     private readonly TextValues _vals = new();
 
     public ElementEngine Engine { get; } = new();
+    private readonly HpMpConfig _hpmp = new();
+    /// <summary>The hpmp config of the web page: potion picture and key of the HP / MP alert elements; redrawn when it changes.</summary>
+    public void SetHpMp(string json)
+    {
+        _hpmp.Set(json);
+        foreach (var k in new[] { "hp", "mp" }) if (HubUrl(_hpmp.Get(k).Icon) is { } u) Icons.Warm([u]);
+        lock (Engine.Gate) Engine.Touch();
+    }
+    private static string? HubUrl(string? src) => src is { Length: > 0 } ? src.StartsWith('/') ? HubClient.Origin + src : src : null;
     public ElementFeed Feed { get; }
     public string GameTitle { get; set; } = "MapleStory";
     public volatile bool Enabled = true;
@@ -97,10 +106,10 @@ public sealed class ElementOverlay : IDisposable
         {
             int i = _act[k]; var e = doc.Elements[i]; if (!placed.TryGetValue(e.Id, out var pl)) { _act[k] = -1; continue; }
             var d = _pool[i] ??= new ElementDraw();
-            d.El = e; d.Placed = pl; d.Alone = placed.TryGetValue(e.Id + "-buffs", out var al) ? al.Box : null; d.Vitals = vit; d.AreaH = _h;
+            d.El = e; d.Placed = pl; d.Alone = placed.TryGetValue(e.Id + "-buffs", out var al) ? al.Box : null; d.Vitals = vit; d.AreaH = _h; d.AreaW = _w;
             double t = Engine.ElapsedMs(i, now); double iconH = pl.Parts.TryGetValue("icon", out var ib) ? ib[3] : pl.Box[3];
             d.Anim = ElementAnim.At(e.Fx.Anim, t, Engine.FinishAt(i), iconH);
-            Fill(d, e, vit, buffs, now);
+            Fill(d, e, vit, buffs, now); d.Plan = e.IsPanel ? PanelPlan.Make(d) : null;
             var r = ElementRender.Region(d, _w, _h); region = region.IsEmpty ? r : Rectangle.Union(region, r);
         }
         if (region.Width < 1 || region.Height < 1) { if (_drawn) Clear(); return; }
@@ -129,7 +138,15 @@ public sealed class ElementOverlay : IDisposable
         if (buff is null && d.Key.Length == 0) d.Key = "F";
         d.Icon = buff?.Icon is { Length: > 0 } ic ? Icons.Cached(ic, out _) : null;
         if (buff?.Icon is { Length: > 0 } ic2 && d.Icon is null) Icons.Warm([ic2]);
-        var v = _vals; v.Buff = buff?.Name ?? "Haste"; v.Key = d.Key;
+        var potion = e.IsAlert ? _hpmp.LookFor(e.Trigger?.Source) : null;
+        if (potion is not null)
+        {
+            // an HP / MP alert shows the chosen potion and its key, never a buff's; no key chosen = no key drawn
+            d.Key = potion.Key ?? "";
+            d.Icon = HubUrl(potion.Icon) is { } pu ? Icons.Cached(pu, out _) : null;
+            if (d.Icon is null && HubUrl(potion.Icon) is { } pw) Icons.Warm([pw]);
+        }
+        var v = _vals; v.Buff = potion?.Text ?? buff?.Name ?? "Haste"; v.Key = d.Key;
         v.Hp = vit?.Hp is { } h ? $"{h.Pct.ToString("0", CultureInfo.InvariantCulture)}%" : "--";
         v.Mp = vit?.Mp is { } m ? $"{m.Pct.ToString("0", CultureInfo.InvariantCulture)}%" : "--";
         v.Exp = vit?.ExpPct is { } x ? x.ToString("0.##", CultureInfo.InvariantCulture) + "%" : "--";
@@ -140,9 +157,9 @@ public sealed class ElementOverlay : IDisposable
         foreach (var r in (e.Show!.Details ? e.Details! : []).Concat(e.Show.Map ? ["map"] : []))
             rows.Add(r switch
             {
-                "perhour" => ("EXP/hr", Num(vit?.PerHour)), "gained" => ("Gained", Num(vit?.Gained)), "levelups" => ("Level-ups", vit?.LevelUps is { } lu ? lu.ToString("0.##", CultureInfo.InvariantCulture) : "--"),
-                "ttl" => ("To level", ElementRenderText.Eta(vit?.EtaMs)), "left" => ("Left", Num(vit?.Remaining)),
-                "session" => ("Session", Clock(vit?.SessionMs ?? vit?.ElapsedMs) + (vit?.SessionStateText == "paused" ? " (paused)" : "")), _ => ("Map", map ?? "--"),
+                "perhour" => ("EXP / hour", Num(vit?.PerHour)), "gained" => ("Gained", Num(vit?.Gained)), "levelups" => ("Level-ups", vit?.LevelUps is { } lu ? lu.ToString("0.##", CultureInfo.InvariantCulture) : "--"),
+                "ttl" => ("Time to level", ElementRenderText.Eta(vit?.EtaMs)), "left" => ("Left in level", Num(vit?.Remaining)),
+                "session" => ("Session time", Clock(vit?.SessionMs ?? vit?.ElapsedMs) + (vit?.SessionStateText == "paused" ? " (paused)" : "")), _ => ("Map", string.IsNullOrWhiteSpace(map) ? "-" : map),
             });
         d.Rows = [.. rows]; d.Buffs.Clear();
         if (e.Show!.Buffs)

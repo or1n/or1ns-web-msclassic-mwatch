@@ -24,8 +24,12 @@ public sealed class ElementHost : IDisposable
         hub.Vitals += Overlay.Feed.OnVitals;
         hub.SessionPaused += Overlay.Feed.SetSession;
         hub.ElementsLoaded += OnDoc;
-        hub.Connected += on => { if (on) _ = hub.ReloadElementsAsync(true); };
+        // the potion, key and text of HP / MP alert elements (the triggers come from the elements themselves; the old alert window is off then)
+        hub.HpMp += j => Overlay.SetHpMp(j);
+        hub.Connected += on => { if (on) { _ = hub.ReloadElementsAsync(true); _ = LoadHpMpAsync(hub); } };
     }
+
+    private async Task LoadHpMpAsync(HubClient hub) { if (await hub.HpMpConfigAsync().ConfigureAwait(false) is { } j) Overlay.SetHpMp(j); }
 
     private void OnDoc(ElementDoc? doc)
     {

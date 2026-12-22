@@ -20,10 +20,10 @@ internal static class AuraBuffsRow
         });
     }
 
-    public static PanelLayouts.RowLayout Draw(Graphics g, int x, int y, int w, IReadOnlyList<(Image? Img, double Left)> buffs, int s, bool panel = true)
+    public static PanelLayouts.RowLayout Draw(Graphics g, int x, int y, int w, IReadOnlyList<(Image? Img, double Left)> buffs, int s, bool panel = true, VitalsLook? look = null)
     {
         Load(); BuffSlot.Load(); var L = PanelLayouts.BuffsRow(buffs.Count, w, s); float u = s / 32f;
-        if (panel) GaugeSprites.DrawPanelOutlined(g, new Rectangle(x, y, w, L.H), Math.Max(1, (int)Math.Round(s / 32.0)));
+        if (panel) PanelSkin.Backdrop(g, new Rectangle(x, y, w, L.H), look?.Gradient == "white" ? VitalsLook.Presets["white"] : VitalsLook.Game, Math.Max(1, (int)Math.Round(s / 32.0)));
         for (int i = 0; i < buffs.Count; i++)
         {
             var r = new RectangleF(x + L.Slots[i].X, y + L.Slots[i].Y, s, s);

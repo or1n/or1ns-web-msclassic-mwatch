@@ -116,6 +116,8 @@ public sealed record ElementDoc(int Rev, int ParseFps, int RefW, int RefH, IRead
         var rep = J.Obj(e, "repeat"); var inf = J.Obj(e, "info"); var rows = new List<string>();
         if (inf.ValueKind == JsonValueKind.Object && inf.TryGetProperty("rows", out var rs) && rs.ValueKind == JsonValueKind.Array)
             foreach (var x in rs.EnumerateArray()) if (x.ValueKind == JsonValueKind.String && Array.IndexOf(InfoRowNames, x.GetString()) >= 0 && !rows.Contains(x.GetString()!)) rows.Add(x.GetString()!);
+        // the vitals panel is 100 % solid and has no effects: opacity 1, no glow, outline or start / main / finish animation (alerts keep theirs)
+        if (!alert) fx = fx with { GlowOn = false, OutlineOn = false, Opacity = 1, Anim = fx.Anim with { StartKind = "none", MainKind = "none", FinishKind = "none" } };
         var spec = alert ? null : ElementPanel.ShowFrom(e); var mir = spec is null ? default : ElementPanel.Mirrors(spec);
         return new Element(J.Id(e, $"element-{i + 1}"), J.Str(e, "name", "Element", 40), J.Bool(e, "on", true), J.Id(e, alert ? "alerts" : "vitals", "group"), alert, ParsePlace(J.Obj(e, "place")), J.Num(e, "scale", 0.1, 10, 1), parts, fx, trig, [.. only],
             (int)Math.Round(J.Num(e, "holdMs", 0, 600000, 0)), (int)Math.Round(J.Num(rep, "everyMs", 0, 600000, 0)), J.Bool(rep, "sound", false),

@@ -54,15 +54,28 @@ internal static class GaugeSprites
 
     /// <summary>The HP, MP or EXP word of the status bar, drawn on the gauge at its left, scale sf.</summary>
     /// <summary>The HP / MP / EXP word at (x, y), whole-number scale k; returns its width in px (0 when not loaded).</summary>
-    public static int DrawLabelAt(Graphics g, string kind, int x, int y, int k)
+    public static int DrawLabelAt(Graphics g, string kind, int x, int y, int k, Color? ink = null)
     {
-        if (!_labels.TryGetValue(kind, out var b)) return 0; SharpScale.Draw(g, b, new RectangleF(x, y, b.Width * k, b.Height * k), new Rectangle(0, 0, b.Width, b.Height)); return b.Width * k;
+        if (!_labels.TryGetValue(kind, out var b)) return 0; if (ink is { } c) b = Inked(kind, b, c); SharpScale.Draw(g, b, new RectangleF(x, y, b.Width * k, b.Height * k), new Rectangle(0, 0, b.Width, b.Height)); return b.Width * k;
     }
     public static void DrawLabel(Graphics g, string kind, Rectangle rc, double sf)
     {
         if (!_labels.TryGetValue(kind, out var b)) return; int h = (int)Math.Round(b.Height * sf), w = (int)Math.Round(b.Width * sf);
         SharpScale.Draw(g, b, new RectangleF(rc.X + (int)Math.Round(5 * sf), rc.Y + (rc.Height - h) / 2f, w, h), new Rectangle(0, 0, b.Width, b.Height));
     }
+    private static readonly Dictionary<(string, int), Bitmap> InkedLabels = new();
+    /// <summary>The word picture with only its letter pixels, in one colour (cached): the white letters are unreadable on the white background.</summary>
+    private static Bitmap Inked(string kind, Bitmap src, Color c)
+    {
+        lock (InkedLabels)
+        {
+            if (InkedLabels.TryGetValue((kind, c.ToArgb()), out var hit)) return hit;
+            var o = new Bitmap(src.Width, src.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            for (int y = 0; y < src.Height; y++) for (int x = 0; x < src.Width; x++) { var p = src.GetPixel(x, y); if (p.A > 0 && MWatch.Aura.PanelRules.IsLetterPixel(p.R, p.G, p.B)) o.SetPixel(x, y, Color.FromArgb(p.A, c)); }
+            return InkedLabels[(kind, c.ToArgb())] = o;
+        }
+    }
+
     public static void Load()
     {
         if (_all is not null || _loading) return; _loading = true;
