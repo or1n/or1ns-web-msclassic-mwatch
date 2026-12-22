@@ -129,9 +129,9 @@ Check(StyleOf("") == "game" && StyleOf(",\"style\":\"maple\"") == "maple" && Sty
     {
         var look = VitalsLook.Normalize(c.GetProperty("look")); var inp = c.GetProperty("input"); var ex = c.GetProperty("expect"); string nm = "vitals look " + c.GetProperty("name").GetString();
         var B = look.Layout(Dbl(inp, "w"), (int)Dbl(inp, "k"), Dbl(inp, "labelW"), Dbl(inp, "valueW"), Dbl(inp, "percentW"));
-        bool ItemIs(VitalsLook.Item? it, JsonElement e) => e.ValueKind == JsonValueKind.Null ? it is null : it is not null && Near(it.X, Dbl(e, "x")) && Near(it.Y, Dbl(e, "y")) && it.S == (int)Dbl(e, "s");
+        bool ItemIs(VitalsLook.Item? it, JsonElement e) => e.ValueKind == JsonValueKind.Null ? it is null : it is not null && Near(it.X, Dbl(e, "x")) && Near(it.Y, Dbl(e, "y")) && Near(it.S, Dbl(e, "s"));
         var gz = ex.GetProperty("gauge");
-        Check(Near(B.W, Dbl(ex, "w")) && Near(B.H, Dbl(ex, "h")) && Near(B.Pad, Dbl(ex, "pad")) && B.Panel == ex.GetProperty("panel").GetBoolean() && Near(B.GaugeX, Dbl(gz, "x")) && Near(B.GaugeY, Dbl(gz, "y")) && Near(B.GaugeW, Dbl(gz, "w")) && Near(B.GaugeH, Dbl(gz, "h")) && B.GaugeS == (int)Dbl(gz, "s")
+        Check(Near(B.W, Dbl(ex, "w")) && Near(B.H, Dbl(ex, "h")) && Near(B.Pad, Dbl(ex, "pad")) && B.Panel == ex.GetProperty("panel").GetBoolean() && Near(B.GaugeX, Dbl(gz, "x")) && Near(B.GaugeY, Dbl(gz, "y")) && Near(B.GaugeW, Dbl(gz, "w")) && Near(B.GaugeH, Dbl(gz, "h")) && Near(B.GaugeS, Dbl(gz, "s"))
             && ItemIs(B.Label, ex.GetProperty("label")) && ItemIs(B.Value, ex.GetProperty("value")) && ItemIs(B.Percent, ex.GetProperty("percent")), nm); vc++;
     }
     using var lj = JsonDocument.Parse(File.ReadAllText(Path.Combine(tdir, "vitals-look.json")));

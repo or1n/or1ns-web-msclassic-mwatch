@@ -53,10 +53,10 @@ internal static class GaugeSprites
     }
 
     /// <summary>The HP, MP or EXP word of the status bar, drawn on the gauge at its left, scale sf.</summary>
-    /// <summary>The HP / MP / EXP word at (x, y), whole-number scale k; returns its width in px (0 when not loaded).</summary>
-    public static int DrawLabelAt(Graphics g, string kind, int x, int y, int k, Color? ink = null)
+    /// <summary>The HP / MP / EXP word at (x, y), scale k.</summary>
+    public static void DrawLabelAt(Graphics g, string kind, float x, float y, float k, Color? ink = null)
     {
-        if (!_labels.TryGetValue(kind, out var b)) return 0; if (ink is { } c) b = Inked(kind, b, c); SharpScale.Draw(g, b, new RectangleF(x, y, b.Width * k, b.Height * k), new Rectangle(0, 0, b.Width, b.Height)); return b.Width * k;
+        if (!_labels.TryGetValue(kind, out var b)) return; if (ink is { } c) b = Inked(kind, b, c); SharpScale.Draw(g, b, new RectangleF(x, y, b.Width * k, b.Height * k), new Rectangle(0, 0, b.Width, b.Height));
     }
     public static void DrawLabel(Graphics g, string kind, Rectangle rc, double sf)
     {
@@ -101,6 +101,9 @@ internal static class GaugeSprites
             finally { _loading = false; }
         });
     }
+
+    /// <summary>The gauge pictures of a stat (frame, fill, trough), or null until loaded.</summary>
+    public static (Bitmap Frame, Bitmap Fill, Bitmap? Back)? Pictures(string kind) => _all is not null && _all.TryGetValue(kind, out var p) ? (p.Frame, p.Fill, _back) : null;
 
     /// <summary>Draws the gauge in rc (the box the layout gave it) at the scale that fits its height (any factor, sharp); false when the pictures are not loaded yet.</summary>
     public static bool Draw(Graphics g, string kind, Rectangle rc, double pct)
@@ -165,19 +168,19 @@ internal static class GameFonts
         {
             if (Tints.TryGetValue((font, c.ToArgb()), out var t)) return t; t = new Bitmap(atlas.Width, atlas.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             using var gg = Graphics.FromImage(t); using var ia = new System.Drawing.Imaging.ImageAttributes();
-            ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(new[] { new[] { c.R / 255f, 0, 0, 0, 0 }, new[] { 0, c.G / 255f, 0, 0, 0 }, new[] { 0, 0, c.B / 255f, 0, 0 }, new[] { 0, 0, 0, 1f, 0 }, new float[] { 0, 0, 0, 0, 1 } }));
+            ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(new[] { new float[] { 0, 0, 0, 0, 0 }, [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 1, 0], [c.R / 255f, c.G / 255f, c.B / 255f, 0, 1] }));
             gg.DrawImage(atlas, new Rectangle(0, 0, atlas.Width, atlas.Height), 0, 0, atlas.Width, atlas.Height, GraphicsUnit.Pixel, ia); Tints[(font, c.ToArgb())] = t; return t;
         }
     }
-    public static void Draw(Graphics g, string text, string font, int x, int y, double scale, Color? tint = null)
+    public static void Draw(Graphics g, string text, string font, double x, double y, double scale, Color? tint = null)
     {
         if (_fonts is null || !_fonts.TryGetValue(font, out var f)) return; var atlas = tint is { } tc ? Tinted(font, f.Atlas, tc) : f.Atlas;
         double pen = x;
         foreach (var c in text)
         {
             if (!f.Glyphs.TryGetValue(c.ToString(), out var gl)) continue;
-            // each glyph lands on a whole device pixel (rounded from the running position), so digits never blur into each other
-            SharpScale.Draw(g, atlas, new RectangleF((float)Math.Round(pen), y + (float)Math.Round(gl.Oy * scale), (float)Math.Round(gl.W * scale), (float)Math.Round(gl.H * scale)), new Rectangle(gl.AtlasX, 0, gl.W, gl.H));
+            // SharpScale snaps each glyph to device pixels, so digits never blur into each other
+            SharpScale.Draw(g, atlas, new RectangleF((float)pen, (float)(y + gl.Oy * scale), (float)(gl.W * scale), (float)(gl.H * scale)), new Rectangle(gl.AtlasX, 0, gl.W, gl.H));
             pen += gl.W * scale;
         }
     }

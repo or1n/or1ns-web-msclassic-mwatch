@@ -5,7 +5,7 @@ namespace MWatch.Services;
 
 /// <summary>
 /// The game's own key pictures for {key} (made by hub/tools/keycaps/make-keycaps.mjs, served at /data/sprites/keycaps/). The 1x picture is the
-/// game's real pixels; AlertRender enlarges it by a whole number with nearest-neighbour, so every game pixel stays a hard square.
+/// game's real pixels; AlertRender draws it at size / picture height through SharpScale, so every game pixel stays even.
 /// A picture is fetched once in the background; until it is there (or when a key has none) AlertRender draws the old key.
 /// </summary>
 public static class KeyCaps
@@ -53,7 +53,4 @@ public static class KeyCaps
         }
         return null;
     }
-
-    /// <summary>Whole-number enlargement for a key as tall as px: never fractional, so the game's pixels stay square.</summary>
-    public static int ScaleFor(float px, int tileHeight) => Math.Max(1, (int)MathF.Round(px / tileHeight));
 }

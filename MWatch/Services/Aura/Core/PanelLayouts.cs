@@ -16,12 +16,32 @@ public static class PanelLayouts
         return new InfoLayout(w, c * rowH + 2 * pad, pad, rowH, 9 * k, pad + 3 * k, w - pad - 3 * k, Enumerable.Range(0, c).Select(i => pad + i * rowH).ToArray());
     }
 
-    public sealed record RowLayout(int W, int H, int Pad, int Gap, int Per, (int X, int Y)[] Slots);
-    /// <summary>Buff slots of size s with gap s/8 in a panel of width w, wrapping; the panel margin (= gap) is inside the box.</summary>
-    public static RowLayout BuffsRow(int n, int w, int s)
+    public sealed record RowLayout(double W, double H, double Pad, double Gap, int Per, (double X, double Y)[] Slots);
+    /// <summary>Buff slots of size s in a panel of width w, wrapping; gap between slots and margin pad (both s/8 when not given) are inside the box.</summary>
+    public static RowLayout BuffsRow(int n, double w, double s, double? gap = null, double? pad = null)
     {
-        int gap = Math.Max(1, (int)Math.Round(s / 8.0)), pad = gap, per = Math.Max(1, (w - 2 * pad + gap) / (s + gap)), c = Math.Max(0, n), rows = Math.Max(1, (int)Math.Ceiling(c / (double)per));
-        return new RowLayout(w, rows * s + (rows - 1) * gap + 2 * pad, pad, gap, per, Enumerable.Range(0, c).Select(i => (pad + i % per * (s + gap), pad + i / per * (s + gap))).ToArray());
+        double g = gap ?? Math.Max(1, Math.Floor(s / 8 + 0.5)), p = pad ?? g;
+        int per = Math.Max(1, (int)Math.Floor((w - 2 * p + g) / (s + g) + 1e-6)), c = Math.Max(0, n), rows = Math.Max(1, (int)Math.Ceiling(c / (double)per));
+        return new RowLayout(w, rows * s + (rows - 1) * g + 2 * p, p, g, per, Enumerable.Range(0, c).Select(i => (p + i % per * (s + g), p + i / per * (s + g))).ToArray());
+    }
+
+    public sealed record Mark(uint Argb, double X, double Y, double W, double H);
+    /// <summary>The 10 % marks of a gauge at (gx, y), inner width, scale s, filled width, in the look's stripes style (web drawStripes).</summary>
+    public static List<Mark> Stripes(double gx, double y, double inner, double s, double filled, string style)
+    {
+        var o = new List<Mark>(); if (style == "none") return o;
+        void Add(uint c, double x, double dy, double w, double h) => o.Add(new Mark(c, x, y + dy * s, w * s, h * s));
+        for (int n = 1; n < 10; n++)
+        {
+            double sx = gx + s + inner * n / 10;
+            if (style == "blocks") { Add(0xFF0E101A, sx - s, 1, 2, 14); continue; }
+            if (sx - gx - s > filled) break;
+            if (style == "line") Add(0x73000000, sx, 1, 1, 14);
+            else if (style == "notch") { Add(0x99000000, sx, 1, 1, 4); Add(0x99000000, sx, 11, 1, 4); }
+            else if (style == "tick") Add(0x8CFFFFFF, sx, 11, 1, 4);
+            else { Add(0x1F000000, sx, 1, 1, 14); Add(0x12FFFFFF, sx + s, 1, 1, 14); }
+        }
+        return o;
     }
 
     public sealed record Cells(bool Seconds, int[] Digit, int[] Outline);

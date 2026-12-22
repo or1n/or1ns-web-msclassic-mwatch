@@ -62,7 +62,7 @@ public static class ElementPanel
         bool labels = !(panel["info"] is JsonObject io && io["labels"] is JsonValue lv && lv.TryGetValue<bool>(out var lb) && !lb);
         panel["show"] = new JsonObject { ["hp"] = sp.Show.Hp, ["mp"] = sp.Show.Mp, ["exp"] = sp.Show.Exp, ["details"] = sp.Show.Details, ["map"] = sp.Show.Map, ["buffs"] = sp.Show.Buffs };
         panel["details"] = new JsonArray(sp.Details.Select(d => (JsonNode)d).ToArray()); panel["buffsAttach"] = sp.BuffsAttach; panel["order"] = sp.Order;
-        if (panel["look"] is not JsonObject) { var l = VitalsLook.Game; panel["look"] = new JsonObject { ["preset"] = l.Preset, ["frame"] = l.Frame, ["outline"] = l.Outline, ["gradient"] = l.Gradient, ["labelPos"] = l.LabelPos, ["valuePos"] = l.ValuePos, ["percentPos"] = l.PercentPos, ["labelSize"] = l.LabelSize, ["valueSize"] = l.ValueSize, ["barHeight"] = l.BarHeight, ["gap"] = l.Gap, ["stripes"] = l.Stripes }; }
+        panel["look"] = VitalsLook.Normalize(panel["look"] is JsonObject lo ? El(lo) : null).ToJson();   // old stored values are upgraded on the way
         panel["content"] = content; panel["info"] = new JsonObject { ["rows"] = new JsonArray(rows.Select(r => (JsonNode)r).ToArray()), ["labels"] = labels }; panel["attach"] = new JsonObject { ["buffs"] = attach };
     }
 
