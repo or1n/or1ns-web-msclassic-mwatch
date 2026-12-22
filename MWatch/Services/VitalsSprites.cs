@@ -11,7 +11,7 @@ internal static class GaugeSprites
 {
     private sealed record Pair(Bitmap Frame, Bitmap Fill);
     private static Dictionary<string, Pair>? _all; private static bool _loading;
-    private static Bitmap? _badge; private static readonly Bitmap?[] _digits = new Bitmap?[10]; private static Bitmap? _panel; private static readonly Dictionary<string, Bitmap> _labels = new();
+    private static Bitmap? _back; private static Bitmap? _badge; private static readonly Bitmap?[] _digits = new Bitmap?[10]; private static Bitmap? _panel; private static readonly Dictionary<string, Bitmap> _labels = new();
     public static bool Ready => _all is not null && _panel is not null && _badge is not null && _labels.Count == 3;
 
     /// <summary>The status bar's own dark rounded bar (canvas:backgrnd1, cut by tools/hud/make-panel-sprites.mjs) as a 9-slice with 8 px corners; k is the whole-number scale.</summary>
@@ -23,6 +23,15 @@ internal static class GaugeSprites
         for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) if (dWid[i] > 0 && dHei[j] > 0) SharpScale.Draw(g, _panel, new RectangleF(dx[i], dy[j], dWid[i], dHei[j]), new Rectangle(sx[i], sy[j], sWid[i], sHei[j]));
     }
 
+    /// <summary>The panel inset by 1 k with ONE thin dark outline in the margin (as the game's UI and web drawPanel); nothing leaves r.</summary>
+    public static void DrawPanelOutlined(Graphics g, Rectangle r, int k)
+    {
+        DrawPanel(g, new Rectangle(r.X + k, r.Y + k, Math.Max(0, r.Width - 2 * k), Math.Max(0, r.Height - 2 * k)), k);
+        float d = 10 * k; var q = new RectangleF(r.X + k / 2f, r.Y + k / 2f, r.Width - k, r.Height - k); if (q.Width <= d || q.Height <= d) return;
+        using var path = new System.Drawing.Drawing2D.GraphicsPath(); path.AddArc(q.X, q.Y, d, d, 180, 90); path.AddArc(q.Right - d, q.Y, d, d, 270, 90); path.AddArc(q.Right - d, q.Bottom - d, d, d, 0, 90); path.AddArc(q.X, q.Bottom - d, d, d, 90, 90); path.CloseFigure();
+        var sm = g.SmoothingMode; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; using var pen = new Pen(Color.FromArgb(20, 22, 26), k); g.DrawPath(pen, path); g.SmoothingMode = sm;
+    }
+
     /// <summary>The status bar's "LV." plate with the level in its own digit font, left of the panel (same placement as the web overlay).</summary>
     public static void DrawBadge(Graphics g, Rectangle panel, int level, float k)
     {
@@ -32,7 +41,23 @@ internal static class GaugeSprites
         for (int n = 0; n < str.Length; n++) { var dg = _digits[str[n] - '0']!; SharpScale.Draw(g, dg, new RectangleF(bx + (x0 + n * 11) * s, by + 11 * s, 11 * s, 13 * s), new Rectangle(0, 0, dg.Width, dg.Height)); }
     }
 
+    /// <summary>Width of the HP / MP / EXP word picture at scale 1 (0 until loaded).</summary>
+    public static int LabelWidth(string kind) => _labels.TryGetValue(kind, out var b) ? b.Width : 0;
+
+    /// <summary>The "LV." plate with the level in the orange digit boxes at (x, y), whole-number scale k (the status bar's level box).</summary>
+    public static void DrawLevelBox(Graphics g, int x, int y, int level, int k)
+    {
+        if (_badge is null || _digits.Any(d => d is null)) return; SharpScale.Draw(g, _badge, new RectangleF(x, y, 74 * k, 34 * k), new Rectangle(0, 0, 74, 34)); if (level < 1) return;
+        string str = level.ToString(CultureInfo.InvariantCulture); int x0 = Math.Max(30, 46 - 11 * (str.Length - 2));
+        for (int n = 0; n < str.Length; n++) { var dg = _digits[str[n] - '0']!; SharpScale.Draw(g, dg, new RectangleF(x + (x0 + n * 11) * k, y + 11 * k, 11 * k, 13 * k), new Rectangle(0, 0, dg.Width, dg.Height)); }
+    }
+
     /// <summary>The HP, MP or EXP word of the status bar, drawn on the gauge at its left, scale sf.</summary>
+    /// <summary>The HP / MP / EXP word at (x, y), whole-number scale k; returns its width in px (0 when not loaded).</summary>
+    public static int DrawLabelAt(Graphics g, string kind, int x, int y, int k)
+    {
+        if (!_labels.TryGetValue(kind, out var b)) return 0; SharpScale.Draw(g, b, new RectangleF(x, y, b.Width * k, b.Height * k), new Rectangle(0, 0, b.Width, b.Height)); return b.Width * k;
+    }
     public static void DrawLabel(Graphics g, string kind, Rectangle rc, double sf)
     {
         if (!_labels.TryGetValue(kind, out var b)) return; int h = (int)Math.Round(b.Height * sf), w = (int)Math.Round(b.Width * sf);
@@ -53,6 +78,7 @@ internal static class GaugeSprites
                 }
                 async Task<Bitmap> One(string file) { var bytes = await http.GetByteArrayAsync($"data/sprites/hud/gauge/{file}.png").ConfigureAwait(false); using var ms = new MemoryStream(bytes); using var tmp = System.Drawing.Image.FromStream(ms); return new Bitmap(tmp); }
                 _panel = await One("panel").ConfigureAwait(false);
+                { var bb = await http.GetByteArrayAsync("data/sprites/ui/StatusBar/gauge/canvas_gaugeBack.png").ConfigureAwait(false); using var bm = new MemoryStream(bb); using var bt = System.Drawing.Image.FromStream(bm); _back = new Bitmap(bt); }
                 foreach (var kind in new[] { "hp", "mp", "exp" }) _labels[kind] = await One($"label-{kind}").ConfigureAwait(false);
                 _badge = await One("lv-badge").ConfigureAwait(false);
                 for (int dgt = 0; dgt < 10; dgt++) { var b2 = await http.GetByteArrayAsync($"data/sprites/ui/StatusBar/lvNumber/{dgt}.png").ConfigureAwait(false); using var m2 = new MemoryStream(b2); using var t2 = System.Drawing.Image.FromStream(m2); _digits[dgt] = new Bitmap(t2); }
@@ -69,7 +95,8 @@ internal static class GaugeSprites
         if (_all is null || !_all.TryGetValue(kind, out var p)) return false;
         // any scale, sharp: the frame is 16 px tall, the box decides the factor (SharpScale keeps every source pixel a clean block)
         double sf = Math.Max(1, Math.Round(rc.Height / 16.0)); int fh = (int)Math.Round(16 * sf), y = rc.Y + (rc.Height - fh) / 2, w = rc.Width, fw = p.Frame.Width, edge = Math.Max(1, (int)Math.Round(4 * sf)), one = Math.Max(1, (int)Math.Round(sf)), inner = (int)Math.Round(14 * sf);
-        using (var back = new SolidBrush(Color.FromArgb(150, 14, 16, 26))) g.FillRectangle(back, rc.X + one, y + one, Math.Max(0, w - 2 * one), inner);
+        if (_back is not null) SharpScale.Draw(g, _back, new RectangleF(rc.X + one, y + one, Math.Max(0, w - 2 * one), inner), new Rectangle(0, 1, 1, 14));
+        else using (var back = new SolidBrush(Color.FromArgb(150, 14, 16, 26))) g.FillRectangle(back, rc.X + one, y + one, Math.Max(0, w - 2 * one), inner);
         double c = Math.Clamp(pct, 0, 100) / 100; int srcW = (int)Math.Round(p.Fill.Width * c), dstW = (int)Math.Round((w - 2 * one) * c);
         if (srcW > 0 && dstW > 0) SharpScale.Draw(g, p.Fill, new RectangleF(rc.X + one, y + one, dstW, inner), new Rectangle(0, 0, srcW, p.Fill.Height));
         SharpScale.Draw(g, p.Frame, new RectangleF(rc.X, y, edge, fh), new Rectangle(0, 0, 4, 16));
@@ -117,15 +144,27 @@ internal static class GameFonts
         if (_fonts is null || !_fonts.TryGetValue(font, out var f)) return Size.Empty; int w = 0; foreach (var c in text) if (f.Glyphs.TryGetValue(c.ToString(), out var g)) w += g.W;
         return new Size((int)Math.Round(w * scale), (int)Math.Round(f.Height * scale));
     }
-    public static void Draw(Graphics g, string text, string font, int x, int y, double scale)
+    private static readonly Dictionary<(string, int), Bitmap> Tints = new();
+    /// <summary>The font atlas painted in one colour (cached): the font is white ink, the game shows its small values in yellow-green.</summary>
+    private static Bitmap Tinted(string font, Bitmap atlas, Color c)
     {
-        if (_fonts is null || !_fonts.TryGetValue(font, out var f)) return;
+        lock (Tints)
+        {
+            if (Tints.TryGetValue((font, c.ToArgb()), out var t)) return t; t = new Bitmap(atlas.Width, atlas.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using var gg = Graphics.FromImage(t); using var ia = new System.Drawing.Imaging.ImageAttributes();
+            ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(new[] { new[] { c.R / 255f, 0, 0, 0, 0 }, new[] { 0, c.G / 255f, 0, 0, 0 }, new[] { 0, 0, c.B / 255f, 0, 0 }, new[] { 0, 0, 0, 1f, 0 }, new float[] { 0, 0, 0, 0, 1 } }));
+            gg.DrawImage(atlas, new Rectangle(0, 0, atlas.Width, atlas.Height), 0, 0, atlas.Width, atlas.Height, GraphicsUnit.Pixel, ia); Tints[(font, c.ToArgb())] = t; return t;
+        }
+    }
+    public static void Draw(Graphics g, string text, string font, int x, int y, double scale, Color? tint = null)
+    {
+        if (_fonts is null || !_fonts.TryGetValue(font, out var f)) return; var atlas = tint is { } tc ? Tinted(font, f.Atlas, tc) : f.Atlas;
         double pen = x;
         foreach (var c in text)
         {
             if (!f.Glyphs.TryGetValue(c.ToString(), out var gl)) continue;
             // each glyph lands on a whole device pixel (rounded from the running position), so digits never blur into each other
-            SharpScale.Draw(g, f.Atlas, new RectangleF((float)Math.Round(pen), y + (float)Math.Round(gl.Oy * scale), (float)Math.Round(gl.W * scale), (float)Math.Round(gl.H * scale)), new Rectangle(gl.AtlasX, 0, gl.W, gl.H));
+            SharpScale.Draw(g, atlas, new RectangleF((float)Math.Round(pen), y + (float)Math.Round(gl.Oy * scale), (float)Math.Round(gl.W * scale), (float)Math.Round(gl.H * scale)), new Rectangle(gl.AtlasX, 0, gl.W, gl.H));
             pen += gl.W * scale;
         }
     }

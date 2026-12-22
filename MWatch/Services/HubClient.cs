@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using MWatch.Aura;
 
 namespace MWatch.Services;
 
@@ -36,9 +37,48 @@ public sealed class HubClient : IAsyncDisposable
     /// <summary>The hub says the training session is paused (true) or running (false).</summary>
     public event Action<bool>? SessionPaused;
 
+    /// <summary>A v4 overlay document was loaded (null: the hub only speaks v2, the old alert design is used).</summary>
+    public event Action<ElementDoc?>? ElementsLoaded;
+    /// <summary>The rev of the overlay document MWatch uses now (shown on the page as "MWatch has it").</summary>
+    public int ElementRev { get; private set; } = -1;
+    private readonly SemaphoreSlim _reload = new(1, 1);
+    private volatile bool _again;
+
     public bool IsConnected { get; private set; }
 
-    public void Start() => _loop ??= Task.Run(() => RunAsync(_cts.Token));
+    public void Start() { _loop ??= Task.Run(() => RunAsync(_cts.Token)); _poll ??= Task.Run(() => PollAsync(_cts.Token)); }
+    private Task? _poll;
+
+    /// <summary>Safety net next to the "overlayconfig" event: every 20 s the rev is compared again, so a missed event never leaves an old overlay up.</summary>
+    private async Task PollAsync(CancellationToken ct)
+    {
+        try { while (true) { await Task.Delay(20000, ct).ConfigureAwait(false); if (IsConnected) await ReloadElementsAsync(false).ConfigureAwait(false); } }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task<string?> GetTextAsync(string path)
+    {
+        try { return await _http.GetStringAsync(path, _cts.Token).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return null; }
+    }
+
+    /// <summary>Loads GET api/overlay and parses it as v4; when that fails (old hub, v2 file) the event gets null and the v2 design path stays in charge.
+    /// Unless <paramref name="force"/>, a document with the rev already in use is ignored.</summary>
+    public async Task ReloadElementsAsync(bool force)
+    {
+        if (!await _reload.WaitAsync(0).ConfigureAwait(false)) { _again = true; return; }   // one reload at a time; it runs once more when the running one is done
+        try
+        {
+            // v4 (the hub's default), else v3 migrated here, else null (a v2-only hub: the old alert and vitals windows stay in charge)
+            if (await GetTextAsync("api/overlay").ConfigureAwait(false) is not { } t4) return;   // hub not reachable: keep what is shown
+            var doc = ElementDoc.Parse(t4);
+            if (doc is null && await GetTextAsync("api/overlay?v=3").ConfigureAwait(false) is { } v3 && ElementMigrate.FromV3Merged(v3) is { } mig) doc = ElementDoc.Parse(mig.ToJsonString());
+            if (doc is not null && !force && doc.Rev == ElementRev) return;
+            ElementRev = doc?.Rev ?? -1;
+            ElementsLoaded?.Invoke(doc);
+        }
+        finally { _reload.Release(); if (_again) { _again = false; _ = ReloadElementsAsync(false); } }
+    }
 
     private async Task RunAsync(CancellationToken ct)
     {
@@ -88,6 +128,7 @@ public sealed class HubClient : IAsyncDisposable
                 case "arm": if (JsonSerializer.Deserialize(data, Json.Default.ArmInfo) is { } a) Arm?.Invoke(a); break;
                 case "alert": if (JsonSerializer.Deserialize(data, Json.Default.OverlayAlert) is { } al) Alert?.Invoke(al); break;
                 case "design": if (JsonSerializer.Deserialize(data, Json.Default.OverlayDesign) is { } d) Design?.Invoke(d); break;
+                case "overlayconfig": { using var od = JsonDocument.Parse(data); if (od.RootElement.TryGetProperty("rev", out var rv) && rv.ValueKind == JsonValueKind.Number && rv.GetInt32() != ElementRev) _ = ReloadElementsAsync(false); break; }
                 case "session": { using var sd = JsonDocument.Parse(data); if (sd.RootElement.TryGetProperty("paused", out var pv) && pv.ValueKind is JsonValueKind.True or JsonValueKind.False) SessionPaused?.Invoke(pv.GetBoolean()); break; }
                 case "vitals": Vitals?.Invoke(data); break;
                 case "hpmp": HpMp?.Invoke(data); break;
@@ -152,7 +193,7 @@ public sealed class HubClient : IAsyncDisposable
 
     public async Task<OverlayDoc?> DesignAsync()
     {
-        try { return await _http.GetFromJsonAsync("api/overlay", Json.Default.OverlayDoc, _cts.Token).ConfigureAwait(false); }
+        try { return await _http.GetFromJsonAsync("api/overlay?v=2", Json.Default.OverlayDoc, _cts.Token).ConfigureAwait(false); }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException) { return null; }
     }
 

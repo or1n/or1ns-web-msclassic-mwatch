@@ -29,6 +29,19 @@ Close to tray, start with Windows, one instance.
 
 Every overlay (alert, HP / MP / EXP) draws its pictures through `Services/SharpScale.cs`: whole-number factors use nearest-neighbour, any other factor (133 %, 351 %) is enlarged to the next whole step first and then brought to the exact size, so every game pixel stays a clean block.
 
+
+## The overlay (overlay document v4: alerts and panels)
+
+The Maple Watch page designs ONE overlay made of **elements** of two kinds: **alerts** (a trigger shows them: buff, HP, MP, EXP) and **panels** (always on while switched on: EXP bar, HP and MP bars, info rows, buffs row). MWatch loads it from `GET /api/overlay` (v4). A hub that only serves v3 is read through `?v=3` and migrated here (`Core/ElementMigrate.cs`); a v2-only hub keeps the old alert and vitals windows. The overlay is reloaded when `rev` changes (the `overlayconfig` event, checked again every 20 s).
+
+- **One window.** `Services/Aura/ElementOverlay.cs` is one see-through, click-through window over the game; every element is a layer in it. A 50 ms timer evaluates the triggers; a frame is drawn only when the active set, a reading or an animation changed.
+- **Layout.** `Core/ElementLayout.cs` ports `formulas/overlay-layout.mjs`: 3x3 anchor plus dx/dy, parts at one of 9 points on the icon plus ox/oy, one size per part, merged groups (row, column, grid) or individual elements. Animation: `Core/ElementAnim.cs` (start, main, finish; `formulas/overlay-anim.mjs`).
+- **Triggers.** `Core/Triggers.cs` plus `Core/ElementEngine.cs`: alert sources buff, hp, mp, exp (whens include `ttl-below`, `left-below`), up to two `only` rows (exp rows may name a field), hold, hysteresis; a panel is active whenever it is on. A leaving element stays until its finish animation is done.
+- **Readings.** The vitals push carries `map` ({name}) and `session` ({state, elapsedMs}); they feed the map and session rows and `only` rows.
+- **Drawing.** `ElementRender.cs` places the parts; the game-look gauges, info panel, buffs row and font come from `AuraRender.cs`, `AuraInfo.cs`, `AuraBuffsRow.cs`, `GameFont.cs`.
+- **Tabs.** Buffs and Vitals list the elements of that kind (read-only) with the watch area they read ("Buff watch area", "Vitals watch area", "Map watch area": `Core/WatchAreaNames.cs`, same list as `formulas/watch-area-names.json`), an On switch (a local override in `settings.json`) and Test.
+- **Tests.** `MWatch.Tests` runs every frozen vector of `msclassic/apps/hub/formulas` (layout v3 and v4, anim, migration, triggers v3 and v4): `dotnet run --project MWatch.Tests -c Release`.
+
 ## How it stays safe
 
 - The screen is captured by the web page from the window you choose to share (Windows screen capture, with your consent).
@@ -66,7 +79,9 @@ Be honest about what this is: software-injected input is visible to the game (Wi
 | `Services/HubClient.cs` | Event stream and POSTs to the hub |
 | `Services/KeyWatcher.cs` | Raw Input start key |
 | `Services/KeySender.cs` | The opt-in key sender: decision rules, scan codes, SendInput |
-| `Services/AlertOverlay.cs` | The click-through alert window |
+| `Services/AlertOverlay.cs` | The click-through alert window (v2 fallback) |
+| `Services/Aura/Core/*.cs` | Pure code: v4 document, migration, triggers, layout, animation, anchor maths (tested with shared vectors) |
+| `Services/Aura/ElementOverlay.cs`, `ElementRender.cs`, `ElementFeed.cs`, `ElementHost.cs` | The one overlay window, its drawing, the readings feed, the hub link |
 | `Services/AppSettings.cs` | Settings in `%APPDATA%\MWatch\settings.json`, start with Windows |
 
 ## Build and install

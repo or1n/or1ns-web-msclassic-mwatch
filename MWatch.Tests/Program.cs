@@ -1,0 +1,145 @@
+using System.Text.Json;
+using MWatch.Aura;
+
+// Runs the vectors the web side also runs: formulas/overlay-trigger-vectors.json and formulas/overlay-layout-vectors.json.
+static string Formulas()
+{
+    for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+    {
+        var f = Path.Combine(d.FullName, "msclassic", "apps", "hub", "formulas");
+        if (Directory.Exists(f)) return f;
+    }
+    throw new DirectoryNotFoundException("msclassic/apps/hub/formulas not found above " + AppContext.BaseDirectory);
+}
+
+int pass = 0, fail = 0;
+void Check(bool ok, string name, string detail = "")
+{
+    if (ok) { pass++; return; }
+    fail++; Console.WriteLine($"FAIL {name} {detail}");
+}
+bool Near(double a, double b) => Math.Abs(a - b) <= 0.01;
+static double Dbl(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : double.NaN;
+
+static Aura AuraOf(JsonElement a)
+{
+    var doc = AuraDoc.Parse("{\"v\":3,\"auras\":[" + a.GetRawText() + "]}") ?? throw new InvalidOperationException("aura did not parse");
+    return doc.Auras[0];
+}
+
+// ---- triggers ----
+var tdir = Formulas();
+using (var td = JsonDocument.Parse(File.ReadAllText(Path.Combine(tdir, "overlay-trigger-vectors.json"))))
+{
+    int cases = 0;
+    foreach (var c in td.RootElement.GetProperty("cases").EnumerateArray())
+    {
+        cases++;
+        var name = c.GetProperty("name").GetString()!;
+        var aura = AuraOf(c.GetProperty("aura")); var st = new AuraState(); int n = 0;
+        foreach (var s in c.GetProperty("steps").EnumerateArray())
+        {
+            var r = MWatch.Tests.V4Tests.ReadingsOf(s.GetProperty("readings"));
+            bool got = Triggers.Evaluate(aura, r, s.GetProperty("now").GetInt64(), ref st);
+            Check(got == s.GetProperty("expect").GetBoolean(), $"trigger '{name}' step {n}", $"got {got}");
+            n++;
+        }
+    }
+    Console.WriteLine($"trigger vectors: {cases} cases");
+}
+
+// ---- layout and anchor maths ----
+using (var ld = JsonDocument.Parse(File.ReadAllText(Path.Combine(tdir, "overlay-layout-vectors.json"))))
+{
+    var root = ld.RootElement; double aw = Dbl(root.GetProperty("area"), "w"), ah = Dbl(root.GetProperty("area"), "h");
+    void BoxIs(bool has, Box got, JsonElement want, string what)
+    {
+        if (want.ValueKind == JsonValueKind.Null) { Check(!has, what, "expected off"); return; }
+        Check(has && Near(got.X, want[0].GetDouble()) && Near(got.Y, want[1].GetDouble()) && Near(got.W, want[2].GetDouble()) && Near(got.H, want[3].GetDouble()), what, $"got {got}");
+    }
+    int cases = 0;
+    foreach (var c in root.GetProperty("cases").EnumerateArray())
+    {
+        cases++;
+        var name = "layout '" + c.GetProperty("name").GetString() + "'";
+        var aura = AuraOf(c.GetProperty("aura"));
+        TextValues? vals = null;
+        if (c.TryGetProperty("values", out var vv))
+        {
+            vals = new TextValues();
+            foreach (var p in vv.EnumerateObject()) switch (p.Name) { case "buff": vals.Buff = p.Value.GetString(); break; case "key": vals.Key = p.Value.GetString(); break; case "hp": vals.Hp = p.Value.GetString(); break; case "map": vals.Map = p.Value.GetString(); break; }
+        }
+        Func<string, double, double>? measure = null;
+        if (c.TryGetProperty("measure", out var mv) && mv.ValueKind == JsonValueKind.Number) { double mw = mv.GetDouble(); measure = (_, _) => mw; }
+        var tp = AuraLayout.PartOf(aura, "text");
+        string str = AuraLayout.Fill(tp?.Text, vals);
+        double cw = c.TryGetProperty("area", out var ca) ? Dbl(ca, "w") : aw, ch = c.TryGetProperty("area", out var ca2) ? Dbl(ca2, "h") : ah;
+        var L = AuraLayout.Compute(aura, cw, ch, str, measure, ch);
+        var e = c.GetProperty("expect");
+        Check(Near(L.AnchorX, e.GetProperty("anchor")[0].GetDouble()) && Near(L.AnchorY, e.GetProperty("anchor")[1].GetDouble()), name + " anchor", $"got {L.AnchorX},{L.AnchorY}");
+        BoxIs(L.HasIcon, L.Icon, e.GetProperty("icon"), name + " icon"); BoxIs(L.HasKey, L.Key, e.GetProperty("key"), name + " key");
+        BoxIs(L.HasBar, L.Bar, e.GetProperty("bar"), name + " bar"); BoxIs(true, L.Bounds, e.GetProperty("bounds"), name + " bounds");
+        var et = e.GetProperty("text");
+        if (et.ValueKind == JsonValueKind.Null) Check(!L.HasText, name + " text", "expected off");
+        else { BoxIs(L.HasText, L.Text, et.GetProperty("box"), name + " text"); Check(Near(L.TextPx, et.GetProperty("px").GetDouble()) && str == et.GetProperty("str").GetString(), name + " text px/str", $"got {L.TextPx} '{str}'"); }
+    }
+    var bd = root.GetProperty("bounds"); double bw = Dbl(bd, "w"), bh = Dbl(bd, "h"); int an = 0;
+    foreach (var a in root.GetProperty("anchors").EnumerateArray())
+    {
+        an++;
+        int i = AnchorBox.Index(a.GetProperty("anchor").GetString()); var b = a.GetProperty("box"); var box = new Box(b[0].GetDouble(), b[1].GetDouble(), b[2].GetDouble(), b[3].GetDouble());
+        string w = "anchor " + a.GetProperty("anchor").GetString();
+        var p = AnchorBox.AnchorPoint(box, i); var o = AnchorBox.OffsetFromAnchor(box, i, bw, bh);
+        Check(Near(p.X, a.GetProperty("point")[0].GetDouble()) && Near(p.Y, a.GetProperty("point")[1].GetDouble()), w + " point");
+        Check(Near(o.Dx, a.GetProperty("offset")[0].GetDouble()) && Near(o.Dy, a.GetProperty("offset")[1].GetDouble()), w + " offset");
+        var fa = a.GetProperty("fromOffset").GetProperty("args"); BoxIs(true, AnchorBox.BoxFromOffset(i, fa[0].GetDouble(), fa[1].GetDouble(), fa[2].GetDouble(), fa[3].GetDouble(), bw, bh), a.GetProperty("fromOffset").GetProperty("box"), w + " fromOffset");
+        var ra = a.GetProperty("resize").GetProperty("args"); BoxIs(true, AnchorBox.ResizeFromAnchor(box, i, ra[0].GetDouble(), ra[1].GetDouble(), bw, bh, ra[2].GetDouble()), a.GetProperty("resize").GetProperty("box"), w + " resize");
+        var rb = a.GetProperty("resizeBig").GetProperty("args"); BoxIs(true, AnchorBox.ResizeFromAnchor(box, i, rb[0].GetDouble(), rb[1].GetDouble(), bw, bh, rb[2].GetDouble()), a.GetProperty("resizeBig").GetProperty("box"), w + " resizeBig");
+        var ma = a.GetProperty("move").GetProperty("args"); BoxIs(true, AnchorBox.MoveToPoint(box, i, ma[0].GetDouble(), ma[1].GetDouble(), bw, bh), a.GetProperty("move").GetProperty("box"), w + " move");
+    }
+    Console.WriteLine($"layout vectors: {cases} cases, anchor vectors: {an}");
+}
+
+MWatch.Tests.V4Tests.Run(tdir, Check);
+
+// ---- document parse: v2 text is refused (the caller falls back to ?v=2) ----
+Check(AuraDoc.Parse("{\"v\":2,\"design\":{}}") is null, "v2 document is not a v3 document");
+Check(AuraDoc.Parse("not json") is null, "garbage is not a document");
+Check(AuraDoc.Parse("{\"v\":3,\"rev\":7,\"auras\":[]}") is { Rev: 7 }, "empty v3 document");
+string StyleOf(string st) => AuraDoc.Parse("{\"v\":3,\"auras\":[{\"id\":\"a\",\"kind\":\"hp\",\"display\":[{\"type\":\"bar\"" + st + "}]}]}")!.Auras[0].Parts.First(x => x.Type == "bar").Style;
+Check(StyleOf("") == "game" && StyleOf(",\"style\":\"maple\"") == "maple" && StyleOf(",\"style\":\"plain\"") == "plain" && StyleOf(",\"style\":\"x\"") == "game", "bar.style parse (default game, junk becomes game)");
+{
+    var li = MWatch.Aura.PanelLayouts.Info(3, 200, 2);
+    Check(li.H == 3 * 24 + 8 && li.RowY[1] == 28 && li.LabelX == 10 && li.ValueRight == 190 && li.FontPx == 18 && MWatch.Aura.PanelLayouts.Info(0, 100, 1).H == 4, "info panel layout");
+    var lb = MWatch.Aura.PanelLayouts.BuffsRow(5, 8 + 3 * 32 + 2 * 4 + 1, 32);
+    Check(lb.Per == 3 && lb.Slots[3].Y == 40 && lb.Slots[2].X == 76 && lb.H == 2 * 32 + 4 + 8 && MWatch.Aura.PanelLayouts.BuffsRow(0, 100, 32).Slots.Length == 0, "buffs row layout");
+    var dg = MWatch.Aura.PanelLayouts.ParseDigits(File.ReadAllText(Path.Combine(tdir, "..", "data", "game", "countdown-digits.json")));
+    var t30 = MWatch.Aura.PanelLayouts.TimeCells(30, dg); var t125 = MWatch.Aura.PanelLayouts.TimeCells(125, dg);
+    Check(dg is not null && MWatch.Aura.PanelLayouts.TimeCells(3, dg) is null && t30 is { Seconds: true } && t125 is { Seconds: false } && t125.Digit.SequenceEqual(dg.Minutes[2]) && t30.Outline.Length > 0 && !t30.Outline.Intersect(t30.Digit).Any(), "buff time digits (seconds 5..59, minutes, outline)");
+    var gm = MWatch.Aura.PanelLayouts.GameBarMetrics(68);
+    Check(gm == (2, 4) && MWatch.Aura.PanelLayouts.GameBarMetrics(5).K == 1, "game bar metrics");
+}
+{
+    using var lv = JsonDocument.Parse(File.ReadAllText(Path.Combine(tdir, "vitals-look-vectors.json")));
+    int vc = 0;
+    foreach (var c in lv.RootElement.GetProperty("cases").EnumerateArray())
+    {
+        var look = VitalsLook.Normalize(c.GetProperty("look")); var inp = c.GetProperty("input"); var ex = c.GetProperty("expect"); string nm = "vitals look " + c.GetProperty("name").GetString();
+        var B = look.Layout(Dbl(inp, "w"), (int)Dbl(inp, "k"), Dbl(inp, "labelW"), Dbl(inp, "valueW"), Dbl(inp, "percentW"));
+        bool ItemIs(VitalsLook.Item? it, JsonElement e) => e.ValueKind == JsonValueKind.Null ? it is null : it is not null && Near(it.X, Dbl(e, "x")) && Near(it.Y, Dbl(e, "y")) && it.S == (int)Dbl(e, "s");
+        var gz = ex.GetProperty("gauge");
+        Check(Near(B.W, Dbl(ex, "w")) && Near(B.H, Dbl(ex, "h")) && Near(B.Pad, Dbl(ex, "pad")) && B.Panel == ex.GetProperty("panel").GetBoolean() && Near(B.GaugeX, Dbl(gz, "x")) && Near(B.GaugeY, Dbl(gz, "y")) && Near(B.GaugeW, Dbl(gz, "w")) && Near(B.GaugeH, Dbl(gz, "h")) && B.GaugeS == (int)Dbl(gz, "s")
+            && ItemIs(B.Label, ex.GetProperty("label")) && ItemIs(B.Value, ex.GetProperty("value")) && ItemIs(B.Percent, ex.GetProperty("percent")), nm); vc++;
+    }
+    using var lj = JsonDocument.Parse(File.ReadAllText(Path.Combine(tdir, "vitals-look.json")));
+    foreach (var pr in lj.RootElement.GetProperty("presets").EnumerateObject())
+    {
+        using var one = JsonDocument.Parse("{\"preset\":\"" + pr.Name + "\"}");
+        Check(VitalsLook.Normalize(one.RootElement) == VitalsLook.Presets[pr.Name] && VitalsLook.Normalize(pr.Value) with { Preset = pr.Name } == VitalsLook.Presets[pr.Name], "vitals look preset " + pr.Name + " equals vitals-look.json");
+    }
+    Check(VitalsLook.Normalize(null) == VitalsLook.Game && vc > 0, "vitals look default is the game look");
+}
+Check(Triggers.NormMap("Hidden Street Free Market <16>") == "hidden street free market 16", "map normalisation");
+
+Console.WriteLine($"{pass} checks passed, {fail} failed");
+return fail == 0 ? 0 : 1;

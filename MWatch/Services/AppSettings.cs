@@ -23,6 +23,8 @@ public sealed class AppSettings
     /// <summary>Key sending (W3): OFF by default. The rule ids the owner allowed, comma separated.</summary>
     public bool KeySendOn { get; set; }
     public string KeyRules { get; set; } = "";
+    /// <summary>Aura ids switched off in MWatch (a local override of the overlay document).</summary>
+    public List<string> AuraOff { get; set; } = [];
 
     private static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MWatch");
     private static string File_ => Path.Combine(Dir, "settings.json");

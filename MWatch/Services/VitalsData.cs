@@ -10,10 +10,21 @@ namespace MWatch.Services;
 public sealed record VitalsBar(double Cur, double Max, double Pct);
 
 /// <summary>What the Vitals web page reads from the game's status bar (the hub keeps the newest reading at /api/vitals/state).</summary>
-public sealed record VitalsReading(bool Sharing, long AgeMs, VitalsBar? Hp, VitalsBar? Mp, double? ExpCur, double? ExpPct, double? PerHour, double? EtaMs, double? Gained, double? Remaining, double? LevelUps, double? ElapsedMs, double? Level = null)
+public sealed record VitalsReading(bool Sharing, long AgeMs, VitalsBar? Hp, VitalsBar? Mp, double? ExpCur, double? ExpPct, double? PerHour, double? EtaMs, double? Gained, double? Remaining, double? LevelUps, double? ElapsedMs, double? Level = null, string? Map = null, string? SessionStateText = null, double? SessionMs = null)
 {
     /// <summary>Fresh enough to draw: the page is sharing and sent something in the last 5 seconds.</summary>
     public bool Live => Sharing && AgeMs is >= 0 and < 5000 && (Hp is not null || Mp is not null || ExpCur is not null);
+
+    /// <summary>The map name of the push: {map:{name,confidence}} (hub), or a plain string.</summary>
+    private static string? MapName(JsonElement r) => r.TryGetProperty("map", out var m) ? m.ValueKind == JsonValueKind.String ? m.GetString() : m.ValueKind == JsonValueKind.Object && m.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null : null;
+    /// <summary>{session:{state: running|paused|stopped, elapsedMs}} of the push.</summary>
+    private static string? SessionOf(JsonElement r, out double? ms)
+    {
+        ms = null;
+        if (!r.TryGetProperty("session", out var s) || s.ValueKind != JsonValueKind.Object) return null;
+        if (s.TryGetProperty("elapsedMs", out var e) && e.ValueKind == JsonValueKind.Number) ms = e.GetDouble();
+        return s.TryGetProperty("state", out var st) && st.ValueKind == JsonValueKind.String ? st.GetString() : null;
+    }
 
     public static VitalsReading? Parse(string json)
     {
@@ -24,7 +35,7 @@ public sealed record VitalsReading(bool Sharing, long AgeMs, VitalsBar? Hp, Vita
             VitalsBar? B(string k) => r.TryGetProperty(k, out var b) && N(b, "cur") is { } c && N(b, "max") is { } m && N(b, "pct") is { } p ? new VitalsBar(c, m, p) : null;
             var exp = r.TryGetProperty("exp", out var e) ? e : default; var st = r.TryGetProperty("stats", out var s) ? s : default;
             return new VitalsReading(r.TryGetProperty("sharing", out var sh) && sh.ValueKind == JsonValueKind.True, (long)(N(r, "age") ?? -1), B("hp"), B("mp"), N(exp, "cur"), N(exp, "pct"),
-                N(st, "perHour") ?? N(st, "perHourSession"), N(st, "etaMs"), N(st, "gained"), N(st, "remaining"), N(st, "levelUps"), N(st, "elapsedMs"), N(r, "level"));
+                N(st, "perHour") ?? N(st, "perHourSession"), N(st, "etaMs"), N(st, "gained"), N(st, "remaining"), N(st, "levelUps"), N(st, "elapsedMs"), N(r, "level"), MapName(r), SessionOf(r, out var sm), sm);
         }
         catch (JsonException) { return null; }
     }

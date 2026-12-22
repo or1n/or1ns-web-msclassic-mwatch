@@ -170,6 +170,13 @@ public static partial class AlertRender
         g.InterpolationMode = InterpolationMode.NearestNeighbor; g.PixelOffsetMode = PixelOffsetMode.Half;
         g.DrawImage(bmp, new RectangleF(x, cy - r.Px / 2, kw * s, r.Px)); g.InterpolationMode = im; g.PixelOffsetMode = po;
     }
+    /// <summary>The key's picture centred on (cx, cy), px high (for the aura renderer).</summary>
+    public static void KeycapCentered(Graphics g, string key, float cx, float cy, float px)
+    {
+        if (NoKey(key)) return;
+        var cap = KeyCaps.Get(key); float w = cap != null ? cap.Width * px / cap.Height : KeyW(KeyLabel(key)) * px / 26f;
+        DrawKeycap(g, new Run("keycap", key, Color.White, false, false, px), cx - w / 2, cy);
+    }
     private static GraphicsPath Rounded(RectangleF b, float rad)
     {
         var p = new GraphicsPath(); float d = rad * 2;
