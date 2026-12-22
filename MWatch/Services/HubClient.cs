@@ -24,7 +24,6 @@ public sealed class HubClient : IAsyncDisposable
     public event Action<OverlayAlert>? Alert;
     public event Action<bool>? Connected;
     public event Action<OverlayDesign>? Design;
-    public event Action<OverlayDesign>? HpMpDesign;
     public event Action<LivePreview>? Live;
     public event Action<KeyRequest>? KeyAsked;
     /// <summary>A new HP / MP / EXP reading (raw JSON, the same shape as api/vitals/state), pushed the moment the page posts it.</summary>
@@ -88,7 +87,6 @@ public sealed class HubClient : IAsyncDisposable
                 case "state": if (JsonSerializer.Deserialize(data, Json.Default.PageState) is { } s) State?.Invoke(s); break;
                 case "arm": if (JsonSerializer.Deserialize(data, Json.Default.ArmInfo) is { } a) Arm?.Invoke(a); break;
                 case "alert": if (JsonSerializer.Deserialize(data, Json.Default.OverlayAlert) is { } al) Alert?.Invoke(al); break;
-                case "hpmpdesign": if (JsonSerializer.Deserialize(data, Json.Default.OverlayDesign) is { } hd) HpMpDesign?.Invoke(hd); break;
                 case "design": if (JsonSerializer.Deserialize(data, Json.Default.OverlayDesign) is { } d) Design?.Invoke(d); break;
                 case "session": { using var sd = JsonDocument.Parse(data); if (sd.RootElement.TryGetProperty("paused", out var pv) && pv.ValueKind is JsonValueKind.True or JsonValueKind.False) SessionPaused?.Invoke(pv.GetBoolean()); break; }
                 case "vitals": Vitals?.Invoke(data); break;

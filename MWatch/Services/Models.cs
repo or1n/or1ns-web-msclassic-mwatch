@@ -53,7 +53,7 @@ public sealed record OverlayDesign
 /// <summary>Mode: "text" (the name or key as letters) or "icon" (the buff's picture, or the key as a keyboard key).</summary>
 public sealed record TokenStyle(string Color, int Weight, float Scale, bool Italic, string? Mode = null, float Dx = 0, float Dy = 0);
 public sealed record KeyRequest(long Id, string? Key, string? Rule, long At);
-public sealed record OverlayDoc(OverlayDesign? Design, OverlayDesign? HpMpDesign = null);
+public sealed record OverlayDoc(OverlayDesign? Design);   // the hub's overlay config: one design for buff, HP and MP alerts (parts and parseFps are read by the page)
 public sealed record LivePreview(bool On, OverlayDesign? Design, string? Buff, string? Key, string? Icon = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true, NumberHandling = JsonNumberHandling.AllowReadingFromString)]

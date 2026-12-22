@@ -15,7 +15,7 @@ Hub, Maple Watch page, game window and start key, updated instantly, with the pa
 Record the selected buff, stop or cancel, and open the recordings folder. A start key begins a recording when you press it in the game.
 
 ### Alerts over the game
-Draws the recast alert over the game in the design from the Overlay designer.
+Draws the recast, HP and MP alerts over the game in the one alert design saved on the Maple Watch page (`design` in `/api/overlay`; buff, HP and MP alerts share it). Which parts are on, and the parse rate of the readers, are set in the page's Vitals tab and read there; MWatch only draws.
 
 <img src="../../../../docs/screenshots/mwatch-overlay-ingame.png" alt="Alert drawn over the game" width="520">
 
