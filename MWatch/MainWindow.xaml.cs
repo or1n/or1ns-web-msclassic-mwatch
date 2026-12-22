@@ -203,7 +203,7 @@ public sealed partial class MainWindow : Window
     private void Suggest(string filter)
     {
         var own = Title;
-        TitleBox.ItemsSource = Win32.WindowTitles().Where(t => t != own && (filter.Length == 0 || t.Contains(filter, StringComparison.OrdinalIgnoreCase))).Take(30).ToList();
+        if (TitleBox is not null) TitleBox.ItemsSource = Win32.WindowTitles().Where(t => t != own && (filter.Length == 0 || t.Contains(filter, StringComparison.OrdinalIgnoreCase))).Take(30).ToList();
     }
 
     // ---- small helpers used by x:Bind ----
