@@ -1,25 +1,28 @@
 using System.Drawing;
 using System.Drawing.Text;
-using MWatch.Services;
 
 namespace MWatch.Aura;
 
-/// <summary>The vitals info panel: rows of label (left) and value (right) on the game's dark panel in the game's UI font. Same maths as web overlay-info.mjs.</summary>
+/// <summary>The details grid of the vitals panel: label left, value right, the map full width, in the game's UI font on the panel's own backdrop. Same as web overlay-info.mjs drawGrid.</summary>
 internal static class AuraInfo
 {
-    public static PanelLayouts.InfoLayout Draw(Graphics g, int x, int y, int w, IReadOnlyList<(string Label, string Value)> rows, int k, bool labels = true)
+    public static void DrawGrid(Graphics g, float x, float y, PanelRules.Grid grid, IReadOnlyList<(string Label, string Value)> rows, bool labels = true, bool solid = true, bool light = false)
     {
-        var L = PanelLayouts.Info(rows.Count, w, k); GaugeSprites.DrawPanelOutlined(g, new Rectangle(x, y, w, L.H), k);
-        using var fam = GameFont.Family(); using var font = new Font(fam, L.FontPx, FontStyle.Regular, GraphicsUnit.Pixel);
+        using var fam = GameFont.Family(); using var font = new Font(fam, (float)PanelRules.FontPx, FontStyle.Regular, GraphicsUnit.Pixel);
         var st = g.TextRenderingHint; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-        using var left = new StringFormat(StringFormat.GenericTypographic) { LineAlignment = StringAlignment.Center }; using var right = new StringFormat(left) { Alignment = StringAlignment.Far };
-        using var shadow = new SolidBrush(Color.FromArgb(176, 0, 0, 0)); using var lab = new SolidBrush(Color.FromArgb(230, 230, 230)); using var val = new SolidBrush(Color.FromArgb(255, 210, 60));
-        for (int i = 0; i < rows.Count; i++)
+        using var left = new StringFormat(StringFormat.GenericTypographic) { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
+        using var right = new StringFormat(left) { Alignment = StringAlignment.Far };
+        using var shadow = new SolidBrush(PanelSkin.C(light ? PanelRules.WhiteShadow : PanelRules.Shadow)); using var lab = new SolidBrush(PanelSkin.C(light ? PanelRules.Ink : PanelRules.Label)); using var val = new SolidBrush(PanelSkin.C(light ? PanelRules.InkValue : PanelRules.Value)); using var line = new SolidBrush(PanelSkin.C(light ? PanelRules.WhiteRowLine : PanelRules.RowLine));
+        foreach (var c in grid.Cells)
         {
-            float my = y + L.RowY[i], h = L.RowH;
-            if (labels) { g.DrawString(rows[i].Label, font, shadow, new RectangleF(x + L.LabelX + k, my + k, w, h), left); g.DrawString(rows[i].Label, font, lab, new RectangleF(x + L.LabelX, my, w, h), left); }
-            var rr = new RectangleF(x, my, L.ValueRight, h); g.DrawString(rows[i].Value, font, shadow, new RectangleF(rr.X + k, rr.Y + k, rr.Width, rr.Height), right); g.DrawString(rows[i].Value, font, val, rr, right);
+            if (c.Row >= rows.Count) continue;
+            float x0 = x + (float)c.X, y0 = y + (float)c.Y, w = (float)c.W, h = (float)c.H; var (label, value) = rows[c.Row];
+            if (solid) g.FillRectangle(line, x0, y0 + h - 1, w, 1);
+            float vw = Math.Min(w, g.MeasureString(value, font, int.MaxValue, StringFormat.GenericTypographic).Width);
+            void Put(string t, RectangleF r, Brush b, StringFormat f) { g.DrawString(t, font, shadow, new RectangleF(r.X + 1, r.Y + 1, r.Width, r.Height), f); g.DrawString(t, font, b, r, f); }
+            if (labels) Put(label, new RectangleF(x0 + 2, y0, Math.Max(1, w - vw - 8), h), lab, left);
+            Put(value, new RectangleF(x0, y0, w - 2, h), val, right);
         }
-        g.TextRenderingHint = st; return L;
+        g.TextRenderingHint = st;
     }
 }

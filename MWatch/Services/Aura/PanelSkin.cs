@@ -1,0 +1,33 @@
+using System.Drawing;
+using System.Drawing.Drawing2D;
+
+namespace MWatch.Aura;
+
+/// <summary>The one solid backdrop of the vitals panel, the buffs row and a gauge block (as web drawBackdrop): gradient, frame, outline, all alpha 255.</summary>
+internal static class PanelSkin
+{
+    public static Color C(uint argb) => Color.FromArgb(unchecked((int)argb));
+
+    private static GraphicsPath Round(RectangleF r, float inset, float rad)
+    {
+        var q = new RectangleF(r.X + inset, r.Y + inset, r.Width - 2 * inset, r.Height - 2 * inset); float d = Math.Max(0.1f, Math.Min(2 * rad, Math.Min(q.Width, q.Height)));
+        var p = new GraphicsPath(); p.AddArc(q.X, q.Y, d, d, 180, 90); p.AddArc(q.Right - d, q.Y, d, d, 270, 90); p.AddArc(q.Right - d, q.Bottom - d, d, d, 0, 90); p.AddArc(q.X, q.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p;
+    }
+
+    private static LinearGradientBrush Vertical(RectangleF r, uint[] stops)
+    {
+        var b = new LinearGradientBrush(new PointF(r.X, r.Y - 0.5f), new PointF(r.X, r.Bottom + 0.5f), C(stops[0]), C(stops[^1]));
+        b.InterpolationColors = new ColorBlend { Colors = [.. stops.Select(C)], Positions = [.. Enumerable.Range(0, stops.Length).Select(i => i / (float)(stops.Length - 1))] };
+        return b;
+    }
+
+    public static void Backdrop(Graphics g, RectangleF r, VitalsLook look, float k)
+    {
+        if (r.Width <= 2 * k || r.Height <= 2 * k) return;
+        var sm = g.SmoothingMode; g.SmoothingMode = SmoothingMode.AntiAlias; bool white = look.Gradient == "white";
+        if (look.Gradient != "off") { using var br = Vertical(r, white ? PanelRules.WhiteStops : look.Gradient == "top" ? PanelRules.TopStops : PanelRules.PanelStops); using var p = Round(r, k, 4 * k); g.FillPath(br, p); }
+        if (look.Frame) { using var br = white ? (Brush)new SolidBrush(C(PanelRules.WhiteRim)) : Vertical(r, PanelRules.FrameStops); using var pen = new Pen(br, k); using var p = Round(r, k * 1.5f, 4 * k); g.DrawPath(pen, p); }
+        if (look.Outline) { using var pen = new Pen(C(white ? PanelRules.WhiteOutline : PanelRules.Outline), k); using var p = Round(r, k / 2, 5 * k); g.DrawPath(pen, p); }
+        g.SmoothingMode = sm;
+    }
+}

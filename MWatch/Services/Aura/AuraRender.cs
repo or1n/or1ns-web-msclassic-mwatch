@@ -115,44 +115,37 @@ internal static class AuraRender
 
     /// <summary>The status bar look from the game's own pictures (as web overlay-bar.mjs): the dark panel over the whole box, the big HP / MP / EXP word with its small yellow-green value beside it, the gauge (3-slice frame over the fill) below. False until the pictures are loaded.</summary>
     /// <summary>The vitals bar in the configurable game look (as web overlay-vitals-look.mjs): background layers, label / value / percent where the look puts them, the gauge. False until the pictures are loaded.</summary>
-    internal static bool GameBar(Graphics g, RectangleF rf, string stat, double pct, VitalsReading? v, VitalsLook look)
+    internal static bool GameBar(Graphics g, RectangleF rf, string stat, double pct, VitalsReading? v, VitalsLook look, bool backdrop = true)
     {
         GaugeSprites.Load(); GameFonts.Load(); if (!GaugeSprites.Ready || !GameFonts.Ready) return false;
-        string value = BlockText(stat, pct, v), percent = pct.ToString(stat == "exp" ? "0.00" : "0", CultureInfo.InvariantCulture) + "%";
+        string value = PanelRules.GaugeValue(BlockText(stat, pct, v), look), percent = pct.ToString(stat == "exp" ? "0.00" : "0", CultureInfo.InvariantCulture) + "%";
         int lw = GaugeSprites.LabelWidth(stat); if (lw == 0) return false;
         double W(int k, string t) => GameFonts.Measure(t, "statusbar-gauge", k).Width;
         int k = Math.Max(1, (int)Math.Round(rf.Height / look.Layout(rf.Width, 1, lw, W(1, value), W(1, percent)).H)); var L = look.Layout(rf.Width, k, lw * k, W(k, value), W(k, percent));
         float ox = rf.X, oy = rf.Y + (rf.Height - (float)L.H) / 2;
-        if (L.Panel) Backdrop(g, new Rectangle((int)ox, (int)Math.Round(oy), (int)Math.Round(L.W), (int)Math.Round(L.H)), look, k);
+        if (L.Panel && backdrop) Backdrop(g, new Rectangle((int)ox, (int)Math.Round(oy), (int)Math.Round(L.W), (int)Math.Round(L.H)), look, k);
         if (!DrawGauge(g, (int)Math.Round(ox + L.GaugeX), (int)Math.Round(oy + L.GaugeY), (int)Math.Round(L.GaugeW), L.GaugeS, stat, pct, look.Stripes)) return false;   // first: label, value and percent may sit inside it
-        if (L.Label is { } lb) GaugeSprites.DrawLabelAt(g, stat, (int)Math.Round(ox + lb.X), (int)Math.Round(oy + lb.Y), k * lb.S);
-        if (L.Value is { } vl) DrawValue(g, value, (int)Math.Round(ox + vl.X), (int)Math.Round(oy + vl.Y), k * vl.S);
-        if (L.Percent is { } pc) GameFonts.Draw(g, percent, "statusbar-gauge", (int)Math.Round(ox + pc.X), (int)Math.Round(oy + pc.Y), k * pc.S, Color.White);
+        bool light = look.Gradient == "white";   // white UI: dark ink for text on the background; text inside a gauge keeps its plate and light ink
+        Color? Ink(string pos, uint ink) => light && pos != "inside" ? PanelSkin.C(ink) : null;
+        if (L.Label is { } lb) GaugeSprites.DrawLabelAt(g, stat, (int)Math.Round(ox + lb.X), (int)Math.Round(oy + lb.Y), k * lb.S, Ink(look.LabelPos, PanelRules.Ink));
+        // text inside the gauge sits on a solid dark plate (the empty part of the game's gauge is light grey)
+        using (var plate = new SolidBrush(PanelSkin.C(PanelRules.Plate)))
+            foreach (var (at, pos, text) in new[] { (L.Value, look.ValuePos, value), (L.Percent, look.PercentPos, percent) })
+                if (at is { } a && pos == "inside") g.FillRectangle(plate, (int)Math.Round(ox + a.X) - k, (int)Math.Round(oy + a.Y) - k, (int)W(k, text) * a.S + 2 * k, (7 * a.S + 2) * k);
+        if (L.Value is { } vl) DrawValue(g, value, (int)Math.Round(ox + vl.X), (int)Math.Round(oy + vl.Y), k * vl.S, Ink(look.ValuePos, PanelRules.Ink), Ink(look.ValuePos, PanelRules.InkValue));
+        if (L.Percent is { } pc) GameFonts.Draw(g, percent, "statusbar-gauge", (int)Math.Round(ox + pc.X), (int)Math.Round(oy + pc.Y), k * pc.S, Ink(look.PercentPos, PanelRules.Ink) ?? Color.White);
         return true;
     }
 
     /// <summary>The background layers: dark gradient (the game's panel with its light rim, a flat dark gradient without Frame, or a black fade at the top), Frame, Outline.</summary>
-    private static void Backdrop(Graphics g, Rectangle r, VitalsLook look, int k)
-    {
-        var sm = g.SmoothingMode; g.SmoothingMode = SmoothingMode.AntiAlias;
-        System.Drawing.Drawing2D.GraphicsPath Round(float inset, float rad) { var q = new RectangleF(r.X + inset, r.Y + inset, r.Width - 2 * inset, r.Height - 2 * inset); float d = Math.Min(2 * rad, Math.Min(q.Width, q.Height)); var p = new System.Drawing.Drawing2D.GraphicsPath(); p.AddArc(q.X, q.Y, d, d, 180, 90); p.AddArc(q.Right - d, q.Y, d, d, 270, 90); p.AddArc(q.Right - d, q.Bottom - d, d, d, 0, 90); p.AddArc(q.X, q.Bottom - d, d, d, 90, 90); p.CloseFigure(); return p; }
-        if (look.Gradient == "panel")
-        {
-            if (look.Frame) { g.SmoothingMode = sm; GaugeSprites.DrawPanel(g, new Rectangle(r.X + k, r.Y + k, Math.Max(0, r.Width - 2 * k), Math.Max(0, r.Height - 2 * k)), k); g.SmoothingMode = SmoothingMode.AntiAlias; }
-            else { using var lg = new LinearGradientBrush(r, Color.FromArgb(68, 71, 74), Color.FromArgb(30, 32, 34), 90f); using var path = Round(k, 4 * k); g.FillPath(lg, path); }
-        }
-        else if (look.Gradient == "top") { using var lg = new LinearGradientBrush(r, Color.FromArgb(217, 0, 0, 0), Color.FromArgb(0, 0, 0, 0), 90f); g.FillRectangle(lg, r); }
-        if (look.Frame && look.Gradient != "panel") { using var lg = new LinearGradientBrush(r, Color.FromArgb(228, 230, 232), Color.FromArgb(140, 144, 148), 90f); using var pen = new Pen(lg, k); using var path = Round(k * 1.5f, 4 * k); g.DrawPath(pen, path); }
-        if (look.Outline) { using var pen = new Pen(Color.FromArgb(20, 22, 26), k); using var path = Round(k / 2f, 5 * k); g.DrawPath(pen, path); }
-        g.SmoothingMode = sm;
-    }
+    private static void Backdrop(Graphics g, Rectangle r, VitalsLook look, int k) => PanelSkin.Backdrop(g, r, look, k);
 
     /// <summary>The small value text: the plain number before the first "[" white, the bracket part green; returns the width drawn.</summary>
-    private static int DrawValue(Graphics g, string text, int x, int y, int k)
+    private static int DrawValue(Graphics g, string text, int x, int y, int k, Color? headInk = null, Color? valueInk = null)
     {
         int cut = text.IndexOf('['), w = 0; string head = cut > 0 ? text[..cut] : "";
-        if (head.Length > 0) { GameFonts.Draw(g, head, "statusbar-gauge", x, y, k, Color.White); w = GameFonts.Measure(head, "statusbar-gauge", k).Width + 2 * k; }
-        string tail = cut > 0 ? text[cut..] : text; GameFonts.Draw(g, tail, "statusbar-gauge", x + w, y, k, Color.FromArgb(180, 220, 60)); return w + GameFonts.Measure(tail, "statusbar-gauge", k).Width;
+        if (head.Length > 0) { GameFonts.Draw(g, head, "statusbar-gauge", x, y, k, headInk ?? Color.White); w = GameFonts.Measure(head, "statusbar-gauge", k).Width + 2 * k; }
+        string tail = cut > 0 ? text[cut..] : text; GameFonts.Draw(g, tail, "statusbar-gauge", x + w, y, k, valueInk ?? Color.FromArgb(180, 220, 60)); return w + GameFonts.Measure(tail, "statusbar-gauge", k).Width;
     }
 
     /// <summary>The gauge alone at (gx, y), width gw, whole-number scale s (as web drawGauge): trough, fill, optional stripe every 10 percent, frame. False until loaded.</summary>
