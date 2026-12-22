@@ -129,7 +129,7 @@ public sealed partial class MainViewModel : ObservableObject
         _vitalAlerts = new VitalAlerts(overlay); _sessions = new SessionLink(hub);
         _sessions.Logged += m => _ui.TryEnqueue(() => SessionLog = $"{DateTime.Now:HH:mm:ss}  {m}");
         hub.Vitals += _vitalAlerts.Push;
-        hub.HpMp += j => { _vitalAlerts.SetConfig(j); _ui.TryEnqueue(() => HpMpText = "HP and MP alerts follow the Alerts tab of the Maple Watch page"); };
+        hub.HpMp += j => { _vitalAlerts.SetConfig(j); _ui.TryEnqueue(() => HpMpText = "HP and MP alerts follow the Vitals tab of the Maple Watch page"); };
         hub.SessionPaused += p => { _sessions.Paused = p; _overlay.Paused = p; _ui.TryEnqueue(() => { SessionPaused = p; PauseButtonText = PauseText(p); PauseStateText = p ? "Paused: nothing is counted" : "Running"; }); };
         hub.Meso += m => _ = _sessions.SendMesoAsync(m);
         // quick reset hotkey (edge-triggered), polled with the panic key; the keys come from the hub and change without a restart
@@ -143,6 +143,7 @@ public sealed partial class MainViewModel : ObservableObject
         hub.State += s => _ui.TryEnqueue(() => Apply(s));
         hub.Arm += a => _ui.TryEnqueue(() => ApplyArm(a));
         hub.Design += d => _overlay.SetDesign(d);
+        hub.HpMpDesign += d => _overlay.SetHpMpDesign(d);
         hub.Live += lv => _overlay.Live(lv);
         // alerts go straight to the overlay thread from the stream (not through the window's queue, which can be busy); only the label waits for the window
         hub.Alert += al => { if (al.Clear) { _overlay.Hide(al.Buff); return; } if (string.IsNullOrEmpty(al.Text)) return; _overlay.Show(al.Text!, al.Buff, al.Icon, al.Key, al.Hold); _ui.TryEnqueue(() => LastAlert = al.Text); };
@@ -159,11 +160,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     private async Task LoadHpMpAsync()
     {
-        if (await _hub.HpMpConfigAsync() is { } j) { _vitalAlerts.SetConfig(j); _ui.TryEnqueue(() => HpMpText = "HP and MP alerts follow the Alerts tab of the Maple Watch page"); }
+        if (await _hub.HpMpConfigAsync() is { } j) { _vitalAlerts.SetConfig(j); _ui.TryEnqueue(() => HpMpText = "HP and MP alerts follow the Vitals tab of the Maple Watch page"); }
         else _ui.TryEnqueue(() => HpMpText = "HP and MP alert settings not available from the hub yet");
     }
 
-    private async Task LoadDesignAsync() => _overlay.SetDesign(await _hub.DesignAsync());
+    private async Task LoadDesignAsync() { var doc = await _hub.DesignAsync(); _overlay.SetDesign(doc?.Design); _overlay.SetHpMpDesign(doc?.HpMpDesign); }
 
     private void Tick()
     {

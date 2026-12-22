@@ -27,6 +27,35 @@
                 <Button x:Name="ThemeButton" Click="ThemeButton_Click" Padding="8,4" ToolTipService.ToolTip="{x:Bind Vm.ThemeText, Mode=OneWay}" AutomationProperties.Name="Light or dark">
                     <FontIcon Glyph="{x:Bind Vm.ThemeGlyph, Mode=OneWay}" FontSize="14" />
                 </Button>
+                <Button x:Name="SettingsButton" Padding="8,4" ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings">
+                    <FontIcon Glyph="&#xE713;" FontSize="14" />
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                            <ScrollViewer MaxHeight="620" Width="480" VerticalScrollBarVisibility="Auto">
+                                <StackPanel Spacing="10" Padding="0,0,12,0">
+                                    <TextBlock Text="Settings" Style="{StaticResource SubtitleTextBlockStyle}" />
+                                    <!-- connection and game window -->
+                                    <AutoSuggestBox x:Name="TitleBox" Header="Window title contains" Text="{x:Bind Vm.WindowTitle, Mode=TwoWay}" PlaceholderText="MapleStory"
+                                        QueryIcon="Refresh" TextChanged="TitleBox_TextChanged" QuerySubmitted="TitleBox_QuerySubmitted" GotFocus="TitleBox_GotFocus" MaxWidth="460" HorizontalAlignment="Left" />
+                                    <ToggleSwitch Header="Show alerts over the game" IsOn="{x:Bind Vm.OverlayOn, Mode=TwoWay}" OnContent="On" OffContent="Off" />
+                                    <HyperlinkButton NavigateUri="https://github.com/or1n/or1ns-web-apps/issues/new?labels=bug&amp;title=MWatch%3A%20" ToolTipService.ToolTip="Opens a new GitHub issue">
+                            <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xEBE8;" FontSize="14" /><TextBlock Text="Report bug" /></StackPanel>
+                        </HyperlinkButton>
+                        <ToggleSwitch Header="MapleStory cursor" IsOn="{x:Bind Vm.MapleCursorOn, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Start with Windows (in the tray)" IsOn="{x:Bind Vm.StartWithWindows, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Closing the window keeps MWatch in the tray" IsOn="{x:Bind Vm.CloseToTray, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Key sender (off by default)" IsOn="{x:Bind Vm.KeySendOn, Mode=TwoWay}" />
+                        <TextBox Header="Allowed rule ids (comma separated)" PlaceholderText="copy an id from the log below" Text="{x:Bind Vm.KeyRulesText, Mode=TwoWay}" />
+                        <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind Vm.KeyLog, Mode=OneWay}" />
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="Key sender: a press is sent only when this switch is on, the rule is listed above, the game is the window in front, and the limits allow it (1 s per rule, 20 a minute). Ctrl+Shift+Pause switches it off at once. Software-injected input is visible to the game and may be filtered." />
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="How it stays safe: the screen is read by the Maple Watch page from the window you share (Windows screen capture, with your consent). MWatch never opens or reads the game process, never injects, hooks or sends clicks, and sends a key only through the opt-in key sender above. It also receives a copy of your own key presses (Raw Input) to start a recording, and draws alerts in its own click-through window." />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
             </StackPanel>
         </Grid>
 
@@ -89,7 +118,7 @@
                 </Grid>
 
                 <Pivot x:Name="Sections">
-                <PivotItem Header="Buff watch"><StackPanel Spacing="16">
+                <PivotItem Header="Buffs"><StackPanel Spacing="16">
                 <!-- live buffs -->
                 <Border Style="{StaticResource Card}">
                     <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
@@ -138,21 +167,8 @@
                 </Border>
 
                 </StackPanel></PivotItem>
-                <PivotItem Header="Overlay"><StackPanel Spacing="16">
-                <!-- game window and overlay -->
-                <Border Style="{StaticResource Card}">
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="Game window and alerts" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <AutoSuggestBox x:Name="TitleBox" Header="Window title contains" Text="{x:Bind Vm.WindowTitle, Mode=TwoWay}" PlaceholderText="MapleStory"
-                                        QueryIcon="Refresh" TextChanged="TitleBox_TextChanged" QuerySubmitted="TitleBox_QuerySubmitted" GotFocus="TitleBox_GotFocus" MaxWidth="460" HorizontalAlignment="Left" />
-                        <ToggleSwitch Header="Show alerts over the game" IsOn="{x:Bind Vm.OverlayOn, Mode=TwoWay}" OnContent="On" OffContent="Off" />
-                        <ToggleSwitch Header="Show HP, MP and EXP over the game" IsOn="{x:Bind Vm.VitalsOn, Mode=TwoWay}" OnContent="On" OffContent="Off" />
-                        <TextBlock Text="Where it goes, what it shows and how it looks: set in the overlay design on the Vitals page." Opacity="0.7" TextWrapping="Wrap" MaxWidth="460" HorizontalAlignment="Left" />
-                        
-                    </StackPanel>
-                </Border>
-                </StackPanel></PivotItem>
-                <PivotItem Header="Alerts"><StackPanel Spacing="16">
+                <PivotItem Header="Vitals"><StackPanel Spacing="16">
+                <!-- HP, MP and EXP over the game, and the HP and MP alerts (the old Alerts tab) -->
                 <Border Style="{StaticResource Card}">
                     <StackPanel Spacing="12">
                         <TextBlock Text="Alerts" Style="{StaticResource SubtitleTextBlockStyle}" />
@@ -163,6 +179,13 @@
                             <Button Content="Alert design" Command="{x:Bind Vm.OpenDesignerCommand}" />
                             <TextBlock Text="{x:Bind Vm.LastAlert, Mode=OneWay}" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="HP, MP and EXP" Style="{StaticResource SubtitleTextBlockStyle}" />
+                        <ToggleSwitch Header="Show HP, MP and EXP over the game" IsOn="{x:Bind Vm.VitalsOn, Mode=TwoWay}" OnContent="On" OffContent="Off" />
+                        <TextBlock Text="Where it goes, what it shows and how it looks: set in the overlay design on the Vitals page. The HP and MP alert layout is set there too, apart from the buff alert layout." Opacity="0.7" TextWrapping="Wrap" MaxWidth="460" HorizontalAlignment="Left" />
                     </StackPanel>
                 </Border>
                 </StackPanel></PivotItem>
@@ -181,24 +204,7 @@
                 </StackPanel></PivotItem>
                 </Pivot>
 
-                <!-- app -->
-                <Expander Header="App settings" IsExpanded="True" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                    <StackPanel Spacing="8">
-                        <HyperlinkButton NavigateUri="https://github.com/or1n/or1ns-web-apps/issues/new?labels=bug&amp;title=MWatch%3A%20" ToolTipService.ToolTip="Opens a new GitHub issue">
-                            <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xEBE8;" FontSize="14" /><TextBlock Text="Report bug" /></StackPanel>
-                        </HyperlinkButton>
-                        <ToggleSwitch Header="MapleStory cursor" IsOn="{x:Bind Vm.MapleCursorOn, Mode=TwoWay}" />
-                        <ToggleSwitch Header="Start with Windows (in the tray)" IsOn="{x:Bind Vm.StartWithWindows, Mode=TwoWay}" />
-                        <ToggleSwitch Header="Closing the window keeps MWatch in the tray" IsOn="{x:Bind Vm.CloseToTray, Mode=TwoWay}" />
-                        <ToggleSwitch Header="Key sender (off by default)" IsOn="{x:Bind Vm.KeySendOn, Mode=TwoWay}" />
-                        <TextBox Header="Allowed rule ids (comma separated)" PlaceholderText="copy an id from the log below" Text="{x:Bind Vm.KeyRulesText, Mode=TwoWay}" />
-                        <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind Vm.KeyLog, Mode=OneWay}" />
-                        <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   Text="Key sender: a press is sent only when this switch is on, the rule is listed above, the game is the window in front, and the limits allow it (1 s per rule, 20 a minute). Ctrl+Shift+Pause switches it off at once. Software-injected input is visible to the game and may be filtered." />
-                        <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   Text="How it stays safe: the screen is read by the Maple Watch page from the window you share (Windows screen capture, with your consent). MWatch never opens or reads the game process, never injects, hooks or sends clicks, and sends a key only through the opt-in key sender above. It also receives a copy of your own key presses (Raw Input) to start a recording, and draws alerts in its own click-through window." />
-                    </StackPanel>
-                </Expander>
+
             </StackPanel>
         </Viewbox>
     </Grid>
