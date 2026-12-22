@@ -6,10 +6,10 @@ static string Formulas()
 {
     for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
     {
-        var f = Path.Combine(d.FullName, "msclassic", "apps", "hub", "formulas");
+        var f = Path.Combine(d.FullName, "msclassic", "apps", "maple-watch", "formulas");
         if (Directory.Exists(f)) return f;
     }
-    throw new DirectoryNotFoundException("msclassic/apps/hub/formulas not found above " + AppContext.BaseDirectory);
+    throw new DirectoryNotFoundException("msclassic/apps/maple-watch/formulas not found above " + AppContext.BaseDirectory);
 }
 
 int pass = 0, fail = 0;
@@ -116,7 +116,7 @@ Check(StyleOf("") == "game" && StyleOf(",\"style\":\"maple\"") == "maple" && Sty
     Check(li.H == 3 * 24 + 8 && li.RowY[1] == 28 && li.LabelX == 10 && li.ValueRight == 190 && li.FontPx == 18 && MWatch.Aura.PanelLayouts.Info(0, 100, 1).H == 4, "info panel layout");
     var lb = MWatch.Aura.PanelLayouts.BuffsRow(5, 8 + 3 * 32 + 2 * 4 + 1, 32);
     Check(lb.Per == 3 && lb.Slots[3].Y == 40 && lb.Slots[2].X == 76 && lb.H == 2 * 32 + 4 + 8 && MWatch.Aura.PanelLayouts.BuffsRow(0, 100, 32).Slots.Length == 0, "buffs row layout");
-    var dg = MWatch.Aura.PanelLayouts.ParseDigits(File.ReadAllText(Path.Combine(tdir, "..", "data", "game", "countdown-digits.json")));
+    var dg = MWatch.Aura.PanelLayouts.ParseDigits(File.ReadAllText(Path.Combine(tdir, "..", "..", "hub", "data", "game", "countdown-digits.json")));
     var t30 = MWatch.Aura.PanelLayouts.TimeCells(30, dg); var t125 = MWatch.Aura.PanelLayouts.TimeCells(125, dg);
     Check(dg is not null && MWatch.Aura.PanelLayouts.TimeCells(3, dg) is null && t30 is { Seconds: true } && t125 is { Seconds: false } && t125.Digit.SequenceEqual(dg.Minutes[2]) && t30.Outline.Length > 0 && !t30.Outline.Intersect(t30.Digit).Any(), "buff time digits (seconds 5..59, minutes, outline)");
     var gm = MWatch.Aura.PanelLayouts.GameBarMetrics(68);
