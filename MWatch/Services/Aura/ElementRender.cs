@@ -38,7 +38,7 @@ internal static class ElementRender
     /// <summary>The pixel area an element may touch: its box plus room for movement, scaling and effects.</summary>
     public static Rectangle Region(ElementDraw d, int areaW, int areaH)
     {
-        var b = d.Placed.Box; double pad = 0.12 * Math.Max(b[2], b[3]) + 0.03 * areaH + (d.El.Fx.GlowOn ? 0.03 * areaH * (0.5 + d.El.Fx.GlowStrength / 100) : 0) + (d.El.Fx.OutlineOn ? d.El.Fx.OutlineWidth * areaH / 1080 : 0);
+        var b = d.Placed.Box; double pad = 0.12 * Math.Max(b[2], b[3]) + 0.03 * areaH + (d.El.Fx.GlowOn ? ElementFx.GlowBlur(d) : 0) + (d.El.Fx.OutlineOn ? d.El.Fx.OutlineWidth * areaH / 1080 : 0);
         var r = new RectangleF((float)b[0], (float)b[1], (float)b[2], (float)b[3]);
         if (d.Plan is { } plan && plan.Bounds is { IsEmpty: false } pb) r = RectangleF.Union(r, pb);   // the panel can be wider than its layout box, the buffs row can sit elsewhere
         r.Inflate((float)pad, (float)pad);
@@ -52,30 +52,7 @@ internal static class ElementRender
         bool needLayer = fx.GlowOn || fx.OutlineOn || alpha < 0.995f;
         if (!needLayer) { Body(g, d); return; }
         using (var lg = Graphics.FromImage(layer)) { lg.Clear(Color.Transparent); lg.TranslateTransform(-region.X, -region.Y); Body(lg, d); }
-        var dest = new Rectangle(region.X, region.Y, layer.Width, layer.Height);
-        if (fx.GlowOn)
-        {
-            double rad = 0.004 * d.AreaH * (1 + fx.GlowStrength / 25); float a = (float)(0.22 * (0.4 + fx.GlowStrength / 100));
-            using var ia = Tint(AlertRender.Parse(fx.GlowColor, Color.Gold), a);
-            for (int ring = 3; ring >= 1; ring--) for (int k = 0; k < 8; k++) { double ang = k * Math.PI / 4, r = rad * ring / 3; Blit(g, layer, dest, (int)Math.Round(Math.Cos(ang) * r), (int)Math.Round(Math.Sin(ang) * r), ia); }
-        }
-        if (fx.OutlineOn)
-        {
-            double w = Math.Max(1, fx.OutlineWidth * d.AreaH / 1080); using var ia = Tint(AlertRender.Parse(fx.OutlineColor, Color.Black), 1f);
-            for (int k = 0; k < 8; k++) { double ang = k * Math.PI / 4; Blit(g, layer, dest, (int)Math.Round(Math.Cos(ang) * w), (int)Math.Round(Math.Sin(ang) * w), ia); }
-        }
-        using var plain = new ImageAttributes(); plain.SetColorMatrix(new ColorMatrix { Matrix33 = alpha });
-        Blit(g, layer, dest, 0, 0, plain);
-    }
-
-    private static void Blit(Graphics g, Bitmap layer, Rectangle dest, int dx, int dy, ImageAttributes ia) =>
-        g.DrawImage(layer, new Rectangle(dest.X + dx, dest.Y + dy, dest.Width, dest.Height), 0, 0, layer.Width, layer.Height, GraphicsUnit.Pixel, ia);
-
-    /// <summary>The picture's own alpha kept, every colour replaced by <paramref name="c"/> (a silhouette for glow and outline).</summary>
-    private static ImageAttributes Tint(Color c, float alpha)
-    {
-        var m = new ColorMatrix(new[] { new float[] { 0, 0, 0, 0, 0 }, [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, alpha, 0], [c.R / 255f, c.G / 255f, c.B / 255f, 0, 1] });
-        var ia = new ImageAttributes(); ia.SetColorMatrix(m); return ia;
+        ElementFx.Compose(g, d, layer, region, alpha);
     }
 
     private static void Body(Graphics g, ElementDraw d)

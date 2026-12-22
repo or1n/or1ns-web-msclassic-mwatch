@@ -20,19 +20,19 @@ internal static class AuraBuffsRow
         });
     }
 
-    public static PanelLayouts.RowLayout Draw(Graphics g, int x, int y, int w, IReadOnlyList<(Image? Img, double Left)> buffs, int s, bool panel = true, VitalsLook? look = null)
+    /// <summary>The buffs row of a panel at (x, y): size, spacing and padding from <paramref name="r"/>, buff slot and background from the look.</summary>
+    public static void Draw(Graphics g, float x, float y, IReadOnlyList<(Image? Img, double Left)> buffs, PanelRules.BuffSize r, VitalsLook look)
     {
-        Load(); BuffSlot.Load(); var L = PanelLayouts.BuffsRow(buffs.Count, w, s); float u = s / 32f;
-        if (panel) PanelSkin.Backdrop(g, new Rectangle(x, y, w, L.H), look?.Gradient == "white" ? VitalsLook.Presets["white"] : VitalsLook.Game, Math.Max(1, (int)Math.Round(s / 32.0)));
+        Load(); BuffSlot.Load(); var L = PanelLayouts.BuffsRow(buffs.Count, r.W, r.S, r.Gap, r.Pad); float s = (float)r.S, u = s / 32f;
+        if (look.BuffBack) PanelSkin.BuffsBack(g, new RectangleF(x, y, (float)r.W, (float)L.H), look.Gradient == "white", Math.Max(1, (int)Math.Round(s / 32.0)));
         for (int i = 0; i < buffs.Count; i++)
         {
-            var r = new RectangleF(x + L.Slots[i].X, y + L.Slots[i].Y, s, s);
-            if (BuffSlot.Image is { } slot) SharpScale.Draw(g, slot, r); if (buffs[i].Img is { } im) SharpScale.Draw(g, im, r);
+            var q = new RectangleF(x + (float)L.Slots[i].X, y + (float)L.Slots[i].Y, s, s);
+            if (look.BuffStyle == "plate" && BuffSlot.Image is { } slot) SharpScale.Draw(g, slot, q); if (buffs[i].Img is { } im) SharpScale.Draw(g, im, q);
             if (PanelLayouts.TimeCells(buffs[i].Left, _digits) is not { } t) continue;
-            using var ink = new SolidBrush(t.Seconds ? Color.FromArgb(_digits!.SecondsFill[0], _digits.SecondsFill[1], _digits.SecondsFill[2]) : Color.White); using var line = new SolidBrush(Color.Black);
-            void Px(int[] cells, Brush b) { foreach (var c in cells) g.FillRectangle(b, (float)Math.Floor(r.X + c % 32 * u), (float)Math.Floor(r.Y + c / 32 * u), (float)Math.Ceiling(u), (float)Math.Ceiling(u)); }
-            Px(t.Outline, line); Px(t.Digit, ink);
+            var ink = t.Seconds ? Color.FromArgb(_digits!.SecondsFill[0], _digits.SecondsFill[1], _digits.SecondsFill[2]) : Color.White;
+            void Px(int[] cells, Color c) { foreach (var n in cells) SharpScale.Fill(g, c, new RectangleF(q.X + n % 32 * u, q.Y + n / 32 * u, u, u)); }
+            Px(t.Outline, Color.Black); Px(t.Digit, ink);
         }
-        return L;
     }
 }

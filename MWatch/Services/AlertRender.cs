@@ -66,7 +66,7 @@ public static partial class AlertRender
         fmt.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
 
         // widths (advance), centred like the canvas
-        float WidthOf(Run r) { if (r.Part == "icon") return r.Px * 1.15f; if (r.Part == "keycap" && NoKey(r.Text)) return 0f; if (r.Part == "keycap") { var cap = KeyCaps.Get(r.Text); if (cap != null) return cap.Width * KeyCaps.ScaleFor(r.Px, cap.Height) + r.Px * 0.15f; return KeyW(KeyLabel(r.Text)) / 26f * r.Px + r.Px * 0.15f; } using var f = new Font(family, r.Px, Style(r), GraphicsUnit.Pixel); return g.MeasureString(r.Text, f, PointF.Empty, fmt).Width; }
+        float WidthOf(Run r) { if (r.Part == "icon") return r.Px * 1.15f; if (r.Part == "keycap" && NoKey(r.Text)) return 0f; if (r.Part == "keycap") { var cap = KeyCaps.Get(r.Text); if (cap != null) return cap.Width * r.Px / cap.Height + r.Px * 0.15f; return KeyW(KeyLabel(r.Text)) / 26f * r.Px + r.Px * 0.15f; } using var f = new Font(family, r.Px, Style(r), GraphicsUnit.Pixel); return g.MeasureString(r.Text, f, PointF.Empty, fmt).Width; }
         var widths = runs.Select(WidthOf).ToList();
         float em = baseFont;
         if (d.Arr is { On: true } arrRaw)
@@ -148,7 +148,7 @@ public static partial class AlertRender
         if (cap != null)
         {
             // the game's own key picture at any size, sharp (the same rule as every other picture here)
-            float sc = r.Px / cap.Height; SharpScale.Draw(g, cap, new RectangleF(MathF.Round(x), MathF.Round(cy - r.Px / 2f), MathF.Round(cap.Width * sc), r.Px)); return;
+            float sc = r.Px / cap.Height; SharpScale.Draw(g, cap, new RectangleF(x, cy - r.Px / 2f, cap.Width * sc, r.Px)); return;
         }
         string label = KeyLabel(r.Text); int kw = KeyW(label), kh = 26;
         using var bmp = new Bitmap(kw, kh, System.Drawing.Imaging.PixelFormat.Format32bppArgb);

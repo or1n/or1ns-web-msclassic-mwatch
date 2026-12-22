@@ -1,52 +1,116 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace MWatch.Aura;
 
-/// <summary>The vitals bar look (element.look.*): options, presets and the pure layout of one bar block. Same as hub/formulas/vitals-look.mjs (options and presets in vitals-look.json), checked against vitals-look-vectors.json.</summary>
-public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string Gradient, string LabelPos, string ValuePos, string PercentPos, int LabelSize, int ValueSize, int BarHeight, int Gap, bool Stripes)
+/// <summary>The vitals panel look (element.look.*): options, presets and the pure layout of one bar block. Same as hub/formulas/vitals-look.mjs (options and presets in vitals-look.json), checked against vitals-look-vectors.json.</summary>
+public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string Gradient, string LabelPos, string ValuePos, string PercentPos,
+    double LabelSize = 1, double ValueSize = 1, double BarHeight = 1, double Gap = 1, string Stripes = "soft", double RowPad = 0, double ColPad = 10,
+    double BuffSize = 1.35, double BuffGap = 5, double BuffPad = 5, string BuffStyle = "plate", bool BuffBack = true)
 {
-    public static readonly string[] Gradients = { "off", "panel", "top", "white" }, LabelPositions = { "inside", "above", "left", "hidden" }, ValuePositions = { "inside", "above", "right", "hidden" }, PercentPositions = { "inside", "top", "beside", "hidden" };
+    public static readonly string[] Gradients = ["off", "panel", "top", "white"], Positions = ["above", "inside-left", "inside-center", "inside-right", "beside", "hidden"],
+        StripeStyles = ["none", "soft", "line", "notch", "tick", "blocks"], BuffStyles = ["plate", "icon"], PresetNames = ["game", "white", "compact", "minimal", "top-strip", "outline-only", "custom"];
     public static readonly Dictionary<string, VitalsLook> Presets = new()
     {
-        ["game"] = new("game", true, true, "panel", "above", "above", "hidden", 1, 1, 1, 1, true),
-        ["white"] = new("white", true, true, "white", "above", "above", "hidden", 1, 1, 1, 1, true),
-        ["compact"] = new("compact", false, false, "panel", "inside", "inside", "inside", 1, 1, 1, 1, true),
-        ["minimal"] = new("minimal", false, false, "off", "hidden", "hidden", "inside", 1, 1, 1, 1, false),
-        ["top-strip"] = new("top-strip", false, false, "top", "left", "right", "top", 1, 1, 1, 2, false),
-        ["outline-only"] = new("outline-only", false, true, "off", "above", "above", "hidden", 1, 1, 1, 1, true),
+        ["game"] = new("game", true, true, "panel", "above", "above", "hidden"),
+        ["white"] = new("white", true, true, "white", "above", "above", "hidden"),
+        ["compact"] = new("compact", false, false, "panel", "inside-left", "inside-right", "inside-right"),
+        ["minimal"] = new("minimal", false, false, "off", "hidden", "hidden", "inside-right", Stripes: "none"),
+        ["top-strip"] = new("top-strip", false, false, "top", "beside", "beside", "above", Gap: 2, Stripes: "none"),
+        ["outline-only"] = new("outline-only", false, true, "off", "above", "above", "hidden"),
     };
     public static VitalsLook Game => Presets["game"];
 
-    private static bool Bool(JsonElement o, string n, bool d) => o.TryGetProperty(n, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : d;
-    private static string Pick(JsonElement o, string n, string[] list, string d) => o.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String && list.Contains(v.GetString()) ? v.GetString()! : d;
-    private static int Whole(JsonElement o, string n, int lo, int hi, int d) => o.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number ? (int)Math.Clamp(Math.Floor(v.GetDouble() + 0.5), lo, hi) : d;
+    private static readonly Dictionary<(string, string), string> OldPos = new()
+    {
+        [("labelPos", "inside")] = "inside-left", [("labelPos", "left")] = "beside", [("valuePos", "inside")] = "inside-right", [("valuePos", "right")] = "beside",
+        [("percentPos", "inside")] = "inside-right", [("percentPos", "top")] = "above",
+    };
+
+    private static JsonElement? Get(JsonElement o, string n) => o.ValueKind == JsonValueKind.Object && o.TryGetProperty(n, out var v) ? v : null;
+    private static bool Bool(JsonElement o, string n, bool d) => Get(o, n) is { ValueKind: JsonValueKind.True or JsonValueKind.False } v ? v.GetBoolean() : d;
+    /// <summary>A listed value; old stored values (inside / left / right / top, stripes true / false) are upgraded first.</summary>
+    private static string Pick(JsonElement o, string n, string[] list, string d)
+    {
+        var v = Get(o, n);
+        string? s = v is { ValueKind: JsonValueKind.String } t ? t.GetString() : n == "stripes" && v is { ValueKind: JsonValueKind.True or JsonValueKind.False } b ? b.GetBoolean() ? "soft" : "none" : null;
+        if (s is not null && OldPos.TryGetValue((n, s), out var up)) s = up;
+        return s is not null && list.Contains(s) ? s : d;
+    }
+    public static double R2(double n) => Math.Floor(n * 100 + 0.5) / 100;
+    /// <summary>A number (or numeric text) kept to 2 decimals and clamped.</summary>
+    private static double Size(JsonElement o, string n, double lo, double hi, double d)
+    {
+        double x = Get(o, n) is { } v ? v.ValueKind == JsonValueKind.Number ? v.GetDouble() : v.ValueKind == JsonValueKind.String && double.TryParse(v.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var p) ? p : double.NaN : double.NaN;
+        return double.IsFinite(x) ? R2(Math.Min(hi, Math.Max(lo, x))) : d;
+    }
 
     /// <summary>Any stored look (or none) to a full valid set; a known preset fills the fields the object leaves out.</summary>
     public static VitalsLook Normalize(JsonElement? raw)
     {
         if (raw is not { ValueKind: JsonValueKind.Object } o) return Game;
-        string preset = Pick(o, "preset", new[] { "game", "white", "compact", "minimal", "top-strip", "outline-only", "custom" }, "game"), basis = Presets.ContainsKey(preset) ? preset : "game"; var b = Presets[basis];
-        return new VitalsLook(preset, Bool(o, "frame", b.Frame), Bool(o, "outline", b.Outline), Pick(o, "gradient", Gradients, b.Gradient), Pick(o, "labelPos", LabelPositions, b.LabelPos), Pick(o, "valuePos", ValuePositions, b.ValuePos), Pick(o, "percentPos", PercentPositions, b.PercentPos),
-            Whole(o, "labelSize", 1, 3, b.LabelSize), Whole(o, "valueSize", 1, 3, b.ValueSize), Whole(o, "barHeight", 1, 3, b.BarHeight), Whole(o, "gap", 0, 8, b.Gap), Bool(o, "stripes", b.Stripes));
+        string preset = Pick(o, "preset", PresetNames, "game"); var b = Presets.GetValueOrDefault(preset) ?? Game;
+        return new VitalsLook(preset, Bool(o, "frame", b.Frame), Bool(o, "outline", b.Outline), Pick(o, "gradient", Gradients, b.Gradient),
+            Pick(o, "labelPos", Positions, b.LabelPos), Pick(o, "valuePos", Positions, b.ValuePos), Pick(o, "percentPos", Positions, b.PercentPos),
+            Size(o, "labelSize", 0.5, 3, b.LabelSize), Size(o, "valueSize", 0.5, 3, b.ValueSize), Size(o, "barHeight", 0.5, 3, b.BarHeight), Size(o, "gap", 0, 8, b.Gap),
+            Pick(o, "stripes", StripeStyles, b.Stripes), Size(o, "rowPad", 0, 12, b.RowPad), Size(o, "colPad", 0, 40, b.ColPad),
+            Size(o, "buffSize", 0.5, 3, b.BuffSize), Size(o, "buffGap", 0, 24, b.BuffGap), Size(o, "buffPad", 0, 24, b.BuffPad), Pick(o, "buffStyle", BuffStyles, b.BuffStyle), Bool(o, "buffBack", b.BuffBack));
     }
 
-    public sealed record Item(double X, double Y, int S);
-    public sealed record Block(double W, double H, double Pad, bool Panel, double GaugeX, double GaugeY, double GaugeW, double GaugeH, int GaugeS, Item? Label, Item? Value, Item? Percent);
+    /// <summary>The look as the stored object (field names of vitals-look.json).</summary>
+    public JsonObject ToJson() => new()
+    {
+        ["preset"] = Preset, ["frame"] = Frame, ["outline"] = Outline, ["gradient"] = Gradient, ["labelPos"] = LabelPos, ["valuePos"] = ValuePos, ["percentPos"] = PercentPos,
+        ["labelSize"] = LabelSize, ["valueSize"] = ValueSize, ["barHeight"] = BarHeight, ["gap"] = Gap, ["stripes"] = Stripes, ["rowPad"] = RowPad, ["colPad"] = ColPad,
+        ["buffSize"] = BuffSize, ["buffGap"] = BuffGap, ["buffPad"] = BuffPad, ["buffStyle"] = BuffStyle, ["buffBack"] = BuffBack,
+    };
+
+    public const double LabelH = 13, ValueH = 7, GaugeH = 16, InsidePad = 3, InsideGap = 3;
+    public sealed record Item(double X, double Y, double S);
+    public sealed record Block(double W, double H, double Pad, bool Panel, double GaugeX, double GaugeY, double GaugeW, double GaugeH, double GaugeS, Item? Label, Item? Value, Item? Percent);
+    private sealed class Part
+    {
+        public int N; public string Pos = ""; public double S, W, H, X, Y;
+    }
 
     /// <summary>Where everything of one block goes in px relative to its top-left (as vitals-look.mjs layoutBlock); labelW, valueW, percentW are measured at scale k.</summary>
-    public Block Layout(double w, int k, double labelW, double valueW, double percentW)
+    public Block Layout(double w, double k, double labelW, double valueW, double percentW)
     {
-        double gap = Gap * k, pad = Frame || Outline || Gradient != "off" ? 2 * k : 0, lh = 13.0 * k * LabelSize, vh = 7.0 * k * ValueSize, gh = 16.0 * k * BarHeight;
-        bool hasL = LabelPos != "hidden", hasV = ValuePos != "hidden" && valueW > 0, hasP = PercentPos != "hidden" && percentW > 0;
-        double lw = hasL ? labelW * LabelSize : 0, vw = hasV ? valueW * ValueSize : 0, pw = hasP ? percentW * ValueSize : 0;
-        double topH = Math.Max(Math.Max(hasL && LabelPos == "above" ? lh : 0, hasV && ValuePos == "above" ? vh : 0), hasP && PercentPos == "top" ? vh : 0);
-        double leftW = hasL && LabelPos == "left" ? lw + gap : 0, rightW = hasV && ValuePos == "right" ? vw + gap : 0, inner = Math.Max(0, w - 2 * pad), gx = pad + leftW, gw = Math.Max(0, inner - leftW - rightW), gy = pad + (topH > 0 ? topH + gap : 0);
-        double Mid(double h) => gy + (gh - h) / 2; double inX = 3.0 * k;
-        Item? label = null, value = null, percent = null;
-        if (hasL) label = new Item(LabelPos == "inside" ? gx + inX : pad, LabelPos == "above" ? pad + (topH - lh) : Mid(lh), LabelSize);
-        double labelEnd = hasL && LabelPos == "above" ? pad + lw + gap : pad, aboveY = pad + (topH - vh) - (hasL && LabelPos == "above" ? k : 0);
-        if (hasV) value = ValuePos switch { "inside" => new Item(gx + gw - inX - vw - (hasP && PercentPos == "inside" ? pw + gap : 0), Mid(vh), ValueSize), "right" => new Item(gx + gw + gap, Mid(vh), ValueSize), _ => new Item(labelEnd, aboveY, ValueSize) };
-        if (hasP) percent = PercentPos switch { "inside" => new Item(gx + gw - inX - pw, Mid(vh), ValueSize), "top" => new Item(pad + inner - pw, pad + (topH - vh), ValueSize), _ => new Item(value is null ? labelEnd : value.X + vw + gap, value?.Y ?? pad + (topH - vh), ValueSize) };
-        return new Block(w, gy + gh + pad, pad, pad > 0 || Gradient != "off", gx, gy, gw, gh, k * BarHeight, label, value, percent);
+        double gap = Gap * k, pad = Frame || Outline || Gradient != "off" ? 2 * k : 0, gh = GaugeH * k * BarHeight;
+        var items = new List<Part>();
+        foreach (var (n, iw, ih, s, pos) in new[] { (0, labelW, LabelH * k, LabelSize, LabelPos), (1, valueW, ValueH * k, ValueSize, ValuePos), (2, percentW, ValueH * k, ValueSize, PercentPos) })
+            if (pos != "hidden" && iw > 0) items.Add(new Part { N = n, Pos = pos, S = s, W = iw * s, H = ih * s });
+        List<Part> At(string pos) => [.. items.Where(i => i.Pos == pos)];
+        static double Span(List<Part> l, double g) => l.Sum(i => i.W) + Math.Max(0, l.Count - 1) * g;
+        var above = At("above"); var beside = At("beside"); double topH = above.Count > 0 ? above.Max(i => i.H) : 0;
+        var left = beside.Where(i => i.N == 0).ToList(); var right = beside.Where(i => i.N != 0).ToList();
+        double leftW = left.Count > 0 ? Span(left, gap) + gap : 0, rightW = right.Count > 0 ? Span(right, gap) + gap : 0, inner = Math.Max(0, w - 2 * pad);
+        double gx = pad + leftW, gw = Math.Max(0, inner - leftW - rightW), gy = pad + (topH > 0 ? topH + gap : 0);
+        double Mid(double h) => gy + (gh - h) / 2;
+        static void Put(Part i, double x, double y) { i.X = x; i.Y = y; }
+        // over the gauge: the name, the value right after it (its foot 1 px above the name's), the percent at the right end
+        double x = pad;
+        foreach (var i in above)
+        {
+            double foot = pad + topH - i.H - (i.N != 0 && above[0].N == 0 ? k : 0);
+            if (i.N == 2) Put(i, pad + inner - i.W, pad + topH - i.H); else { Put(i, x, Math.Max(pad, foot)); x += i.W + gap; }
+        }
+        x = pad; foreach (var i in left) { Put(i, x, Mid(i.H)); x += i.W + gap; }
+        x = gx + gw + gap; foreach (var i in right) { Put(i, x, Mid(i.H)); x += i.W + gap; }
+        // on the gauge: three groups; all shrink alike when they are wider than the gauge
+        var L = At("inside-left"); var C = At("inside-center"); var R = At("inside-right");
+        var used = new[] { L, C, R }.Where(l => l.Count > 0).ToList();
+        if (used.Count > 0)
+        {
+            double space = Math.Max(0, gw - 2 * InsidePad * k), g = InsideGap * k, gaps = (used.Count - 1) * g + used.Sum(l => (l.Count - 1) * g), texts = used.Sum(l => l.Sum(i => i.W));
+            double fit = texts + gaps > space ? Math.Max(0, space - gaps) / texts : 1;
+            foreach (var i in used.SelectMany(l => l)) { i.S *= fit; i.W *= fit; i.H *= fit; }
+            double lw = Span(L, g), cw = Span(C, g), rw = Span(R, g), x0 = gx + InsidePad * k, x1 = gx + gw - InsidePad * k;
+            double lo = x0 + (L.Count > 0 ? lw + g : 0), hi = x1 - (R.Count > 0 ? rw + g : 0) - cw, cx = Math.Max(lo, Math.Min(hi, gx + (gw - cw) / 2));
+            foreach (var (list, start) in new[] { (L, x0), (C, cx), (R, x1 - rw) }) { double ix = start; foreach (var i in list) { Put(i, ix, Mid(i.H)); ix += i.W + g; } }
+        }
+        Item? Of(int n) => items.FirstOrDefault(i => i.N == n) is { } p ? new Item(p.X, p.Y, p.S) : null;
+        return new Block(w, gy + gh + pad, pad, pad > 0 || Gradient != "off", gx, gy, gw, gh, k * BarHeight, Of(0), Of(1), Of(2));
     }
 }

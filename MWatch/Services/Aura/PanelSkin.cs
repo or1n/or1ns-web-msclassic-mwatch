@@ -21,6 +21,17 @@ internal static class PanelSkin
         return b;
     }
 
+    /// <summary>The solid panel behind the buffs row (web drawPanel): the dark (or white) gradient, a flat light rim, one dark outline.</summary>
+    public static void BuffsBack(Graphics g, RectangleF r, bool white, float k)
+    {
+        if (r.Width <= 3 * k || r.Height <= 3 * k) return;
+        var sm = g.SmoothingMode; g.SmoothingMode = SmoothingMode.AntiAlias;
+        using (var br = Vertical(r, white ? PanelRules.WhiteStops : PanelRules.PanelStops)) { using var p = Round(r, k, 4 * k); g.FillPath(br, p); }
+        using (var pen = new Pen(C(white ? PanelRules.WhiteRim : PanelRules.BuffRim), k)) { using var p = Round(r, k * 1.5f, 4 * k); g.DrawPath(pen, p); }
+        using (var pen = new Pen(C(white ? PanelRules.WhiteOutline : PanelRules.Outline), k)) { using var p = Round(r, k / 2, 5 * k); g.DrawPath(pen, p); }
+        g.SmoothingMode = sm;
+    }
+
     public static void Backdrop(Graphics g, RectangleF r, VitalsLook look, float k)
     {
         if (r.Width <= 2 * k || r.Height <= 2 * k) return;
