@@ -42,10 +42,7 @@ public sealed class AlertOverlay : IDisposable
     public bool Paused { get => _paused; set { if (_paused == value) return; _paused = value; if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, WM_PAUSE, 0, 0); } }
 
     public void SetDesign(OverlayDesign? d) { if (d is not null) _design = d.Upgraded(); }
-    private volatile OverlayDesign? _hpmpDesign;
-    private volatile bool _hpmpAlert;
     /// <summary>The HP and MP alerts have their own saved layout (same shape, same renderer); until one is saved they use the buff layout.</summary>
-    public void SetHpMpDesign(OverlayDesign? d) { _hpmpDesign = d?.Upgraded(); }
 
     /// <summary>Shows an alert. The page sends "Recast Haste"; the buff name goes into {buff}.</summary>
     public void Show(string text, string? buff = null, string? icon = null, string? key = null, bool hold = false)
@@ -61,7 +58,6 @@ public sealed class AlertOverlay : IDisposable
             if (seq < _showDone) return;
             _showDone = seq;
             _hold = hold;
-            _hpmpAlert = buff is not null && (buff.StartsWith("hpmp:", StringComparison.Ordinal) || buff.StartsWith("rule:", StringComparison.Ordinal));
             _alertKey = string.IsNullOrEmpty(key) ? null : key == " " ? "Space" : key;   // this alert's own key (the buff's hotkey); a later page update cannot change it
             _buff = !string.IsNullOrEmpty(buff) ? buff : text.StartsWith("Recast ", StringComparison.Ordinal) ? text[7..] : text;
             _icon = img;
@@ -143,7 +139,7 @@ public sealed class AlertOverlay : IDisposable
         var live = _liveDesign;
         double t; OverlayDesign d; string buff, key; System.Drawing.Image? icon;
         if (live is not null) { d = live; t = (Environment.TickCount64 - _liveSince) / 1000.0; buff = _liveBuff; key = _liveKey; icon = _liveIcon; }
-        else if (_shownAt != 0 && ((t = (Environment.TickCount64 - _shownAt) / 1000.0) <= Math.Max(1, _design.Show) || _hold)) { d = _hpmpAlert && _hpmpDesign is { } hd ? hd : _design; buff = _buff; key = _alertKey ?? Key; icon = _icon; }
+        else if (_shownAt != 0 && ((t = (Environment.TickCount64 - _shownAt) / 1000.0) <= Math.Max(1, _design.Show) || _hold)) { d = _design; buff = _buff; key = _alertKey ?? Key; icon = _icon; }
         else { _shownAt = 0; IdleDraw(); return false; }
         if (!_visible || _w <= 0 || _h <= 0) return true;
         // only the part of the game window around the text is drawn and sent each frame: smooth animation even at 4K

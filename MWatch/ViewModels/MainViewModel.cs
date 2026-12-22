@@ -143,7 +143,6 @@ public sealed partial class MainViewModel : ObservableObject
         hub.State += s => _ui.TryEnqueue(() => Apply(s));
         hub.Arm += a => _ui.TryEnqueue(() => ApplyArm(a));
         hub.Design += d => _overlay.SetDesign(d);
-        hub.HpMpDesign += d => _overlay.SetHpMpDesign(d);
         hub.Live += lv => _overlay.Live(lv);
         // alerts go straight to the overlay thread from the stream (not through the window's queue, which can be busy); only the label waits for the window
         hub.Alert += al => { if (al.Clear) { _overlay.Hide(al.Buff); return; } if (string.IsNullOrEmpty(al.Text)) return; _overlay.Show(al.Text!, al.Buff, al.Icon, al.Key, al.Hold); _ui.TryEnqueue(() => LastAlert = al.Text); };
@@ -164,7 +163,7 @@ public sealed partial class MainViewModel : ObservableObject
         else _ui.TryEnqueue(() => HpMpText = "HP and MP alert settings not available from the hub yet");
     }
 
-    private async Task LoadDesignAsync() { var doc = await _hub.DesignAsync(); _overlay.SetDesign(doc?.Design); _overlay.SetHpMpDesign(doc?.HpMpDesign); }
+    private async Task LoadDesignAsync() { var doc = await _hub.DesignAsync(); _overlay.SetDesign(doc?.Design); }
 
     private void Tick()
     {
