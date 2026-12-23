@@ -256,11 +256,13 @@ internal static class Icons
     private static readonly Dictionary<string, System.Drawing.Image?> Cache = [];
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(5) };
     private static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MWatch", "icons");
+    private static string Full(string src) => src.StartsWith('/') ? HubClient.Origin + src : src;
     /// <summary>The picture if it was downloaded before (known = true), without waiting.</summary>
     public static System.Drawing.Image? Cached(string? src, out bool known)
     {
         known = true; if (string.IsNullOrEmpty(src)) return null;
         if (src.StartsWith("data:", StringComparison.Ordinal)) return Get(src);
+        src = Full(src);   // the cache is kept under the full address, whatever form the page sent
         lock (Cache) if (Cache.TryGetValue(src, out var hit)) return hit;
         known = false; return null;
     }
@@ -279,8 +281,8 @@ internal static class Icons
     public static void Warm(IEnumerable<string?> srcs) { foreach (var s in srcs) if (!string.IsNullOrEmpty(s)) _ = Task.Run(() => Get(s)); }
     public static System.Drawing.Image? Get(string? src)
     {
-        if (src is not null && src.StartsWith('/')) src = HubClient.Origin + src;
         if (string.IsNullOrEmpty(src)) return null;
+        src = Full(src);
         lock (Cache) if (Cache.TryGetValue(src, out var hit)) return hit;
         System.Drawing.Image? img = null;
         try
