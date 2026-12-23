@@ -73,12 +73,28 @@ public sealed partial class MainWindow : Window
         double fit = Math.Min(1, Math.Min(area.Width / (1000 * z), (area.Height - 48 * _dpi) / (contentH * z)));
         int w = (int)Math.Ceiling(1000 * z * fit), h = (int)Math.Ceiling(48 * _dpi + contentH * z * fit);
         Scaler.Width = w / _dpi; Scaler.Height = (h - 48 * _dpi) / _dpi;
-        if (w == _lastW && h == _lastH) return;
+        // a pixel or two of layout rounding must not resize the window: every resize redraws the whole window
+        if (!center && Math.Abs(w - _lastW) <= 2 && Math.Abs(h - _lastH) <= 2) return;
         _lastW = w; _lastH = h;
+        LogResize(w, h, contentH);
         var pos = AppWindow.Position;
         int x = center ? area.X + (area.Width - w) / 2 : Math.Clamp(pos.X, area.X, area.X + area.Width - w);
         int y = center ? area.Y + (area.Height - h) / 2 : Math.Clamp(pos.Y, area.Y, area.Y + area.Height - h);
         AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(x, y, w, h));
+    }
+
+    private int _resizes;
+    /// <summary>The first 200 resizes of a run, to %LOCALAPPDATA%\\MWatch\\window.log: a window that keeps resizing shows up here.</summary>
+    private void LogResize(int w, int h, double contentH)
+    {
+        if (++_resizes > 200) return;
+        try
+        {
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MWatch"); Directory.CreateDirectory(dir);
+            var line = FormattableString.Invariant($"{DateTime.Now:HH:mm:ss.fff} {w}x{h} content {contentH:0.##}{Environment.NewLine}");
+            if (_resizes == 1) File.WriteAllText(Path.Combine(dir, "window.log"), line); else File.AppendAllText(Path.Combine(dir, "window.log"), line);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private void ThemeButton_Click(object sender, RoutedEventArgs e) => Vm.ToggleTheme();

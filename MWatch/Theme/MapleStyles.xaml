@@ -10,14 +10,18 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Root" Background="{ThemeResource MsAccentBrush}" BorderBrush="{ThemeResource MsFrameBrush}" BorderThickness="1">
-                        <Image x:Name="Frame" Stretch="Fill" NineGrid="5" Source="ms-appx:///Assets/maple/btn-normal.png" />
+                        <!-- every state's picture is loaded up front and only its opacity changes: swapping one picture's source left a blank frame -->
+                        <Image x:Name="Frame" Stretch="Fill" NineGrid="5" Opacity="1" Source="ms-appx:///Assets/maple/btn-normal.png" />
+                        <Image x:Name="Hover" Stretch="Fill" NineGrid="5" Opacity="0" Source="ms-appx:///Assets/maple/btn-hover.png" />
+                        <Image x:Name="Down" Stretch="Fill" NineGrid="5" Opacity="0" Source="ms-appx:///Assets/maple/btn-pressed.png" />
+                        <Image x:Name="Off" Stretch="Fill" NineGrid="5" Opacity="0" Source="ms-appx:///Assets/maple/btn-disabled.png" />
                         <ContentPresenter Padding="{TemplateBinding Padding}" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
-                                <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Frame.Source" Value="ms-appx:///Assets/maple/btn-hover.png" /></VisualState.Setters></VisualState>
-                                <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Frame.Source" Value="ms-appx:///Assets/maple/btn-pressed.png" /></VisualState.Setters></VisualState>
-                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Frame.Source" Value="ms-appx:///Assets/maple/btn-disabled.png" /><Setter Target="Root.Opacity" Value="0.6" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Frame.Opacity" Value="0" /><Setter Target="Hover.Opacity" Value="1" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Frame.Opacity" Value="0" /><Setter Target="Down.Opacity" Value="1" /></VisualState.Setters></VisualState>
+                                <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Frame.Opacity" Value="0" /><Setter Target="Off.Opacity" Value="1" /><Setter Target="Root.Opacity" Value="0.6" /></VisualState.Setters></VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
                     </Grid>
