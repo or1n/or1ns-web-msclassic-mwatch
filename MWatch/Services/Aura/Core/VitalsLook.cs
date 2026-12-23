@@ -7,9 +7,10 @@ namespace MWatch.Aura;
 /// <summary>The vitals panel look (element.look.*): options, presets and the pure layout of one bar block. Same as hub/formulas/vitals-look.mjs (options and presets in vitals-look.json), checked against vitals-look-vectors.json.</summary>
 public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string Gradient, string LabelPos, string ValuePos, string PercentPos,
     double LabelSize = 1, double ValueSize = 1, double BarHeight = 1, double Gap = 1, string Stripes = "soft", double RowPad = 0, double ColPad = 10,
-    double BuffSize = 1.35, double BuffGap = 5, double BuffPad = 5, string BuffStyle = "plate", bool BuffBack = true)
+    double BuffSize = 1.35, double BuffGap = 5, double BuffPad = 5, string BuffStyle = "plate", bool BuffBack = true,
+    string MarkColor = "", string BuffAlign = "center")
 {
-    public static readonly string[] Gradients = ["off", "panel", "top", "white"], Positions = ["above", "inside-left", "inside-center", "inside-right", "beside", "hidden"],
+    public static readonly string[] Gradients = ["off", "panel", "top", "white", "window", "minimap", "wood", "parchment", "lime", "rose", "dusk"], Aligns = ["left", "center", "right"], Positions = ["above", "inside-left", "inside-center", "inside-right", "beside", "hidden"],
         StripeStyles = ["none", "soft", "line", "notch", "tick", "blocks"], BuffStyles = ["plate", "icon"], PresetNames = ["game", "white", "compact", "minimal", "top-strip", "outline-only", "custom"];
     public static readonly Dictionary<string, VitalsLook> Presets = new()
     {
@@ -38,6 +39,9 @@ public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string 
         if (s is not null && OldPos.TryGetValue((n, s), out var up)) s = up;
         return s is not null && list.Contains(s) ? s : d;
     }
+    /// <summary>"" (the style's own marks) or a #rrggbb colour in lower case.</summary>
+    private static string Hex(JsonElement o, string n, string d) =>
+        Get(o, n) is { ValueKind: JsonValueKind.String } t && t.GetString() is { } s && (s.Length == 0 || s.Length == 7 && s[0] == '#' && s.Skip(1).All(Uri.IsHexDigit)) ? s.ToLowerInvariant() : d;
     public static double R2(double n) => Math.Floor(n * 100 + 0.5) / 100;
     /// <summary>A number (or numeric text) kept to 2 decimals and clamped.</summary>
     private static double Size(JsonElement o, string n, double lo, double hi, double d)
@@ -55,7 +59,8 @@ public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string 
             Pick(o, "labelPos", Positions, b.LabelPos), Pick(o, "valuePos", Positions, b.ValuePos), Pick(o, "percentPos", Positions, b.PercentPos),
             Size(o, "labelSize", 0.5, 3, b.LabelSize), Size(o, "valueSize", 0.5, 3, b.ValueSize), Size(o, "barHeight", 0.5, 3, b.BarHeight), Size(o, "gap", 0, 8, b.Gap),
             Pick(o, "stripes", StripeStyles, b.Stripes), Size(o, "rowPad", 0, 12, b.RowPad), Size(o, "colPad", 0, 40, b.ColPad),
-            Size(o, "buffSize", 0.5, 3, b.BuffSize), Size(o, "buffGap", 0, 24, b.BuffGap), Size(o, "buffPad", 0, 24, b.BuffPad), Pick(o, "buffStyle", BuffStyles, b.BuffStyle), Bool(o, "buffBack", b.BuffBack));
+            Size(o, "buffSize", 0.5, 3, b.BuffSize), Size(o, "buffGap", 0, 24, b.BuffGap), Size(o, "buffPad", 0, 24, b.BuffPad), Pick(o, "buffStyle", BuffStyles, b.BuffStyle), Bool(o, "buffBack", b.BuffBack),
+            Hex(o, "markColor", b.MarkColor), Pick(o, "buffAlign", Aligns, b.BuffAlign));
     }
 
     /// <summary>The look as the stored object (field names of vitals-look.json).</summary>
@@ -63,7 +68,7 @@ public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string 
     {
         ["preset"] = Preset, ["frame"] = Frame, ["outline"] = Outline, ["gradient"] = Gradient, ["labelPos"] = LabelPos, ["valuePos"] = ValuePos, ["percentPos"] = PercentPos,
         ["labelSize"] = LabelSize, ["valueSize"] = ValueSize, ["barHeight"] = BarHeight, ["gap"] = Gap, ["stripes"] = Stripes, ["rowPad"] = RowPad, ["colPad"] = ColPad,
-        ["buffSize"] = BuffSize, ["buffGap"] = BuffGap, ["buffPad"] = BuffPad, ["buffStyle"] = BuffStyle, ["buffBack"] = BuffBack,
+        ["buffSize"] = BuffSize, ["buffGap"] = BuffGap, ["buffPad"] = BuffPad, ["buffStyle"] = BuffStyle, ["buffBack"] = BuffBack, ["markColor"] = MarkColor, ["buffAlign"] = BuffAlign,
     };
 
     public const double LabelH = 13, ValueH = 7, GaugeH = 16, InsidePad = 3, InsideGap = 3;

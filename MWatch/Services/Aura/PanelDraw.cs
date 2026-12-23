@@ -32,7 +32,7 @@ internal sealed record PanelPlan(PanelRules.Panel? Panel, double Left, double To
             panel = PanelRules.Layout(w, u0[3] / u, look, stats.Count, n, map > 0, el.Order);
             // the glued buffs row stays on the screen too: the panel makes room for it
             (left, top) = PanelRules.Place(u0, w * u, panel.H * u, W, H, buffs is not null && !alone ? buffs.H + 0.01 * H : 0, above); drawn = true;
-            if (buffs is not null && !alone) (bx, by) = PanelRules.GluedBuffs(buffs, left, top, w * u, panel.H * u, above, W, H);
+            if (buffs is not null && !alone) (bx, by) = PanelRules.GluedBuffs(buffs, left, top, w * u, panel.H * u, above, W, H, look.BuffAlign);
         }
         if (buffs is not null && (!drawn || alone))
         {
@@ -55,7 +55,7 @@ internal sealed record PanelPlan(PanelRules.Panel? Panel, double Left, double To
             if (p.Grid is { } gr)
             {
                 var rows = Rows.OrderBy(r => r.Label == "Map" ? 1 : 0).ToArray();
-                AuraInfo.DrawGrid(g, (float)PanelRules.Pad, (float)p.GridY, gr, rows, d.El.InfoLabels, Look.Gradient != "off", Look.Gradient == "white");
+                AuraInfo.DrawGrid(g, (float)PanelRules.Pad, (float)p.GridY, gr, rows, d.El.InfoLabels, Look.Gradient != "off", VitalsSkins.Of(Look.Gradient).Light);
             }
             g.Restore(saved);
         }
