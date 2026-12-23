@@ -31,8 +31,8 @@ internal sealed record PanelPlan(PanelRules.Panel? Panel, double Left, double To
             double w = Math.Max(u0[2] / u, d.Rows.Length > 0 ? PanelRules.MinW : 0);
             panel = PanelRules.Layout(w, u0[3] / u, look, stats.Count, n, map > 0, el.Order);
             // the glued buffs row stays on the screen too: the panel makes room for it
-            (left, top) = PanelRules.Place(u0, w * u, panel.H * u, W, H, buffs is not null && !alone ? buffs.H + 0.01 * H : 0, above); drawn = true;
-            if (buffs is not null && !alone) (bx, by) = PanelRules.GluedBuffs(buffs, left, top, w * u, panel.H * u, above, W, H, look.BuffAlign);
+            (left, top) = PanelRules.Place(u0, w * u, panel.H * u, W, H, buffs is not null && !alone ? buffs.H + look.BuffDistance * u : 0, above); drawn = true;
+            if (buffs is not null && !alone) (bx, by) = PanelRules.GluedBuffs(buffs, left, top, w * u, panel.H * u, above, W, H, look.BuffAlign, look.BuffDistance * u);
         }
         if (buffs is not null && (!drawn || alone))
         {
@@ -56,9 +56,9 @@ internal sealed record PanelPlan(PanelRules.Panel? Panel, double Left, double To
             {
                 var rows = Rows.OrderBy(r => r.Label == "Map" ? 1 : 0).ToArray();
                 double gx = PanelRules.Pad, gy = p.GridY; var skin = VitalsSkins.Of(Look.Gradient);
-                foreach (var c in gr.Cells) PanelSkin.Ops(g, VitalsSkins.PlateFor(Look.Gradient, gx + c.X - 1, gy + c.Y + 0.5, c.W + 2, c.H - 1, 1));
-                PanelSkin.Ops(g, VitalsSkins.SpineFor(Look.Gradient, [.. gr.Cells.Where(c => c.W < gr.W).Select(c => (gx + c.X, gy + c.Y, c.W, c.H))], 1));
-                AuraInfo.DrawGrid(g, (float)PanelRules.Pad, (float)p.GridY, gr, rows, d.El.InfoLabels, Look.Gradient != "off", skin.Light, Look.Gradient == "off" ? 0 : skin.LabelBox, Look.Gradient != "off" && skin.Plate is not null);
+                if (Look.BoxDetails) foreach (var c in gr.Cells) PanelSkin.Ops(g, VitalsSkins.Cornered(VitalsSkins.PlateFor(Look.Gradient, gx + c.X - 1, gy + c.Y + 0.5, c.W + 2, c.H - 1, 1), Look.Corners));
+                if (Look.BoxDetails) PanelSkin.Ops(g, VitalsSkins.SpineFor(Look.Gradient, [.. gr.Cells.Where(c => c.W < gr.W).Select(c => (gx + c.X, gy + c.Y, c.W, c.H))], 1));
+                AuraInfo.DrawGrid(g, (float)PanelRules.Pad, (float)p.GridY, gr, rows, d.El.InfoLabels, Look.Gradient != "off", skin.Light, Look.Gradient == "off" || !Look.BoxDetails ? 0 : skin.LabelBox, Look.BoxDetails && Look.Gradient != "off" && skin.Plate is not null, Look.CellPadX, Look.DetailTrack);
             }
             g.Restore(saved);
         }

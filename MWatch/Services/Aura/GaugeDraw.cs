@@ -16,12 +16,12 @@ internal static class GaugeDraw
         GaugeSprites.Load(); GameFonts.Load(); if (!GaugeSprites.Ready || !GameFonts.Ready) return false;
         string value = PanelRules.GaugeValue(AuraRender.BlockText(stat, pct, v), look), percent = pct.ToString(stat == "exp" ? "0.00" : "0", CultureInfo.InvariantCulture) + "%";
         int lw = GaugeSprites.LabelWidth(stat); if (lw == 0) return false;
-        double vw = GameFonts.Measure(value, Font, 1).Width, pw = GameFonts.Measure(percent, Font, 1).Width;
-        int k = Math.Max(1, (int)Math.Round(rf.Height / look.Layout(rf.Width, 1, lw, vw, pw).H));
-        var L = look.Layout(rf.Width, k, lw * k, vw * k, pw * k);
+        double vw = GameFonts.Measure(value, Font, 1, look.ValueTrack).Width, pw = GameFonts.Measure(percent, Font, 1, look.PercentTrack).Width, lwt = lw + GaugeSprites.LabelSpacing(stat, look.LabelTrack);
+        int k = Math.Max(1, (int)Math.Round(rf.Height / look.Layout(rf.Width, 1, lwt, vw, pw).H));
+        var L = look.Layout(rf.Width, k, lwt * k, vw * k, pw * k);
         double ox = rf.X, oy = rf.Y + (rf.Height - L.H) / 2;
         if (L.Panel && backdrop) PanelSkin.Backdrop(g, new RectangleF((float)ox, (float)oy, (float)L.W, (float)L.H), look, k);
-        PanelSkin.Ops(g, VitalsSkins.PlateFor(look.Gradient, ox, oy, L.W, L.H, k));   // the section's own frame, wherever the layout puts it
+        if (look.BoxVitals) PanelSkin.Ops(g, VitalsSkins.Cornered(VitalsSkins.PlateFor(look.Gradient, ox, oy, L.W, L.H, k), look.Corners));   // the section's own frame, wherever the layout puts it
         uint? marks = look.MarkColor.Length == 7 ? 0xFF000000 | uint.Parse(look.MarkColor.AsSpan(1), NumberStyles.HexNumber) : null;
         double gx = ox + L.GaugeX, gy = oy + L.GaugeY, s0 = L.GaugeS;   // the gauge first: label, value and percent may sit inside it
         if (style == "game") { if (!Gauge(g, gx, gy, L.GaugeW, s0, stat, pct, look.Stripes, marks)) return false; }
@@ -31,10 +31,10 @@ internal static class GaugeDraw
             double inner = Math.Max(0, L.GaugeW - 2 * s0);
             foreach (var m in PanelLayouts.Stripes(gx, gy, inner, s0, inner * Math.Clamp(pct, 0, 100) / 100, look.Stripes, marks)) SharpScale.Fill(g, PanelSkin.C(m.Argb), new RectangleF((float)m.X, (float)m.Y, (float)m.W, (float)m.H));
         }
-        var skin = VitalsSkins.Of(look.Gradient); bool light = skin.Light, boxed = look.Gradient != "off" && skin.LabelBox != 0;
-        if (L.Label is { } nb) PanelSkin.Ops(g, VitalsSkins.LabelFor(look.Gradient, ox + nb.X, oy + nb.Y, lw * k * nb.S, VitalsLook.LabelH * k * nb.S, k));
+        var skin = VitalsSkins.Of(look.Gradient); bool light = skin.Light, boxed = look.BoxVitals && look.Gradient != "off" && skin.LabelBox != 0;
+        if (boxed && L.Label is { } nb) PanelSkin.Ops(g, VitalsSkins.Cornered(VitalsSkins.LabelFor(look.Gradient, ox + nb.X, oy + nb.Y, lwt * k * nb.S, VitalsLook.LabelH * k * nb.S, k), look.Corners));
         static bool On(string pos) => pos.StartsWith("inside", StringComparison.Ordinal);
-        if (L.Label is { } lb) GaugeSprites.DrawLabelAt(g, stat, (float)(ox + lb.X), (float)(oy + lb.Y), (float)(k * lb.S), light && !boxed && !On(look.LabelPos) ? PanelSkin.C(PanelRules.Ink) : null);
+        if (L.Label is { } lb) GaugeSprites.DrawLabelSpaced(g, stat, (float)(ox + lb.X), (float)(oy + lb.Y), (float)(k * lb.S), look.LabelTrack, light && !boxed && !On(look.LabelPos) ? PanelSkin.C(PanelRules.Ink) : null);
         // text on the gauge gets a one-game-pixel dark edge in the game's letters: the empty part of the game's gauge is light grey
         void Put(VitalsLook.Item? at, string pos, Action<double, double, double, Color?> paint)
         {
@@ -44,8 +44,8 @@ internal static class GaugeDraw
             paint(x, y, s, null);
         }
         bool ink = light && !On(look.ValuePos);
-        Put(L.Value, look.ValuePos, (x, y, s, edge) => Value(g, value, x, y, s, edge ?? (ink ? PanelSkin.C(PanelRules.Ink) : Color.White), edge ?? (ink ? PanelSkin.C(PanelRules.InkValue) : Color.FromArgb(180, 220, 60))));
-        Put(L.Percent, look.PercentPos, (x, y, s, edge) => GameFonts.Draw(g, percent, Font, x, y, s, edge ?? (light && !On(look.PercentPos) ? PanelSkin.C(PanelRules.Ink) : Color.White)));
+        Put(L.Value, look.ValuePos, (x, y, s, edge) => Value(g, value, x, y, s, look.ValueTrack, edge ?? (ink ? PanelSkin.C(PanelRules.Ink) : Color.White), edge ?? (ink ? PanelSkin.C(PanelRules.InkValue) : Color.FromArgb(180, 220, 60))));
+        Put(L.Percent, look.PercentPos, (x, y, s, edge) => GameFonts.Draw(g, percent, Font, x, y, s, edge ?? (light && !On(look.PercentPos) ? PanelSkin.C(PanelRules.Ink) : Color.White), look.PercentTrack));
         return true;
     }
 
@@ -59,11 +59,11 @@ internal static class GaugeDraw
     }
 
     /// <summary>A value text: the plain number before the first "[" in the head colour, the bracket part in the value colour.</summary>
-    private static void Value(Graphics g, string text, double x, double y, double s, Color head, Color tail)
+    private static void Value(Graphics g, string text, double x, double y, double s, double track, Color head, Color tail)
     {
         int cut = text.IndexOf('['); double w = 0;
-        if (cut > 0) { GameFonts.Draw(g, text[..cut], Font, x, y, s, head); w = GameFonts.Measure(text[..cut], Font, 1).Width * s + 2 * s; }
-        GameFonts.Draw(g, cut > 0 ? text[cut..] : text, Font, x + w, y, s, tail);
+        if (cut > 0) { GameFonts.Draw(g, text[..cut], Font, x, y, s, head, track); w = GameFonts.Measure(text[..cut], Font, 1, track).Width * s + (2 + track) * s; }
+        GameFonts.Draw(g, cut > 0 ? text[cut..] : text, Font, x + w, y, s, tail, track);
     }
 
     /// <summary>The gauge alone at (gx, y), width gw, scale s: trough, fill cut at the percentage, the 10 % marks, the 3-slice frame. Height 16 s.</summary>

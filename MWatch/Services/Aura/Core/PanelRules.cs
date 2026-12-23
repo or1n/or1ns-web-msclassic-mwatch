@@ -27,9 +27,9 @@ public static class PanelRules
     public sealed record Cell(int Row, double X, double Y, double W, double H);
     public sealed record Grid(double W, double H, int Cols, Cell[] Cells);
     /// <summary>n detail cells row by row, then the map across the full width. Cell.Row is the index into the rows (n for the map).</summary>
-    public static Grid LayoutGrid(int n, bool map, double w, double rowPad = 0, double colPad = ColGap)
+    public static Grid LayoutGrid(int n, bool map, double w, double rowPad = 0, double colPad = ColGap, double padY = 0)
     {
-        int cols = ColumnsFor(n, w, colPad); double cw = cols > 0 ? (w - (cols - 1) * colPad) / cols : 0, rh = RowH + rowPad; int lines = cols > 0 ? (int)Math.Ceiling(n / (double)cols) : 0;
+        int cols = ColumnsFor(n, w, colPad); double cw = cols > 0 ? (w - (cols - 1) * colPad) / cols : 0, rh = RowH + rowPad + 2 * padY; int lines = cols > 0 ? (int)Math.Ceiling(n / (double)cols) : 0;
         var cells = new List<Cell>(); for (int i = 0; i < n && cols > 0; i++) cells.Add(new Cell(i, i % cols * (cw + colPad), i / cols * rh, cw, rh));
         if (map) cells.Add(new Cell(n, 0, lines * rh, w, rh));
         return new Grid(w, (lines + (map ? 1 : 0)) * rh, cols, [.. cells]);
@@ -40,7 +40,7 @@ public static class PanelRules
     public static Panel Layout(double w, double avail, VitalsLook look, int stats, int rows, bool map, string order)
     {
         double inner = Math.Max(0, w - 2 * Pad), bh = stats > 0 ? look.Layout(inner, 1, 1, 1, 1).H : 0;
-        var g = LayoutGrid(rows, map, inner, look.RowPad, look.ColPad); double stacked = stats * bh + Math.Max(0, stats - 1) * look.Gap;
+        var g = LayoutGrid(rows, map, inner, look.RowPad, look.ColPad, look.CellPadY); double stacked = stats * bh + Math.Max(0, stats - 1) * look.Gap;
         bool side = stats > 1 && stacked + (g.H > 0 ? g.H + SectionGap : 0) + 2 * Pad > avail && (inner - (stats - 1) * 2 * look.Gap) / stats >= MinSideW;
         double barsH = stats > 0 ? side ? bh : stacked : 0, bw = side ? (inner - (stats - 1) * 2 * look.Gap) / stats : inner, barsY = 0, gridY = 0, y = Pad; bool any = false;
         foreach (var bars in order == "details-first" ? new[] { false, true } : [true, false])
@@ -69,16 +69,17 @@ public static class PanelRules
     }
 
     /// <summary>The panel's buffs row in screen px: icon size, spacing, padding, width and height (web buffsRow).</summary>
-    public sealed record BuffSize(double S, double Gap, double Pad, double W, double H);
+    public sealed record BuffSize(double S, double Gap, double Pad, double W, double H, double BoxX = 0, double BoxY = 0, double Unit = 1);
     public static BuffSize Buffs(VitalsLook look, double u, int count)
     {
         double s = Math.Max(8, 32 * look.BuffSize * u), gap = look.BuffGap * u, pad = look.BuffPad * u;
-        return new BuffSize(s, gap, pad, BuffsWidth(count, s, gap, pad), s + 2 * pad);
+        double bx = look.BoxBuffs ? look.BuffPadX * u : 0, by = look.BoxBuffs ? look.BuffPadY * u : 0;
+        return new BuffSize(s, gap, pad, BuffsWidth(count, s, gap, pad) + 2 * bx * Math.Max(0, count), s + 2 * by + 2 * pad, bx, by, u);
     }
 
     /// <summary>The buffs row glued to the drawn panel (left, top, pw, ph): centred on it, above or below, kept on the screen sideways.</summary>
-    public static (double X, double Y) GluedBuffs(BuffSize r, double left, double top, double pw, double ph, bool above, double W, double H, string align = "center") =>
-        (Math.Round(Math.Max(0, Math.Min(W - r.W, align == "left" ? left : align == "right" ? left + pw - r.W : left + (pw - r.W) / 2))), Math.Round(above ? top - 0.01 * H - r.H : top + ph + 0.01 * H));
+    public static (double X, double Y) GluedBuffs(BuffSize r, double left, double top, double pw, double ph, bool above, double W, double H, string align = "center", double? gap = null) =>
+        (Math.Round(Math.Max(0, Math.Min(W - r.W, align == "left" ? left : align == "right" ? left + pw - r.W : left + (pw - r.W) / 2))), Math.Round(above ? top - (gap ?? 0.01 * H) - r.H : top + ph + (gap ?? 0.01 * H)));
 
     /// <summary>A gauge's value text is left out when a percent is shown and the value has no "/" (EXP's value is its percent).</summary>
     public static string GaugeValue(string value, VitalsLook look) => look.PercentPos != "hidden" && !value.Contains('/') ? "" : value;
