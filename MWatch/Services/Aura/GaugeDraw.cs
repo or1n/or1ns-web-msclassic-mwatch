@@ -21,7 +21,8 @@ internal static class GaugeDraw
         var L = look.Layout(rf.Width, k, lw * k, vw * k, pw * k);
         double ox = rf.X, oy = rf.Y + (rf.Height - L.H) / 2;
         if (L.Panel && backdrop) PanelSkin.Backdrop(g, new RectangleF((float)ox, (float)oy, (float)L.W, (float)L.H), look, k);
-        uint? marks = stat == "exp" && look.MarkColor.Length == 7 ? 0xFF000000 | uint.Parse(look.MarkColor.AsSpan(1), NumberStyles.HexNumber) : null;
+        PanelSkin.Ops(g, VitalsSkins.PlateFor(look.Gradient, ox, oy, L.W, L.H, k));   // the section's own frame, wherever the layout puts it
+        uint? marks = look.MarkColor.Length == 7 ? 0xFF000000 | uint.Parse(look.MarkColor.AsSpan(1), NumberStyles.HexNumber) : null;
         double gx = ox + L.GaugeX, gy = oy + L.GaugeY, s0 = L.GaugeS;   // the gauge first: label, value and percent may sit inside it
         if (style == "game") { if (!Gauge(g, gx, gy, L.GaugeW, s0, stat, pct, look.Stripes, marks)) return false; }
         else
@@ -30,9 +31,10 @@ internal static class GaugeDraw
             double inner = Math.Max(0, L.GaugeW - 2 * s0);
             foreach (var m in PanelLayouts.Stripes(gx, gy, inner, s0, inner * Math.Clamp(pct, 0, 100) / 100, look.Stripes, marks)) SharpScale.Fill(g, PanelSkin.C(m.Argb), new RectangleF((float)m.X, (float)m.Y, (float)m.W, (float)m.H));
         }
-        bool light = VitalsSkins.Of(look.Gradient).Light;
+        var skin = VitalsSkins.Of(look.Gradient); bool light = skin.Light, boxed = look.Gradient != "off" && skin.LabelBox != 0;
+        if (L.Label is { } nb) PanelSkin.Ops(g, VitalsSkins.LabelFor(look.Gradient, ox + nb.X, oy + nb.Y, lw * k * nb.S, VitalsLook.LabelH * k * nb.S, k));
         static bool On(string pos) => pos.StartsWith("inside", StringComparison.Ordinal);
-        if (L.Label is { } lb) GaugeSprites.DrawLabelAt(g, stat, (float)(ox + lb.X), (float)(oy + lb.Y), (float)(k * lb.S), light && !On(look.LabelPos) ? PanelSkin.C(PanelRules.Ink) : null);
+        if (L.Label is { } lb) GaugeSprites.DrawLabelAt(g, stat, (float)(ox + lb.X), (float)(oy + lb.Y), (float)(k * lb.S), light && !boxed && !On(look.LabelPos) ? PanelSkin.C(PanelRules.Ink) : null);
         // text on the gauge gets a one-game-pixel dark edge in the game's letters: the empty part of the game's gauge is light grey
         void Put(VitalsLook.Item? at, string pos, Action<double, double, double, Color?> paint)
         {
