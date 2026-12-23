@@ -24,6 +24,7 @@ public sealed class ElementHost : IDisposable
         Overlay.Engine.Chime += () => MessageBeep(0x30);   // the Windows "exclamation" sound, at the system volume
         hub.State += Overlay.Feed.OnState;
         hub.Vitals += Overlay.Feed.OnVitals;
+        hub.Sound += PageSound.Play;   // the page is silent while MWatch is connected
         hub.SessionPaused += Overlay.Feed.SetSession;
         hub.ElementsLoaded += OnDoc;
         // the potion, key and text of HP / MP alert elements (the triggers come from the elements themselves; the old alert window is off then)

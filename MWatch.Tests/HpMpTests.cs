@@ -33,6 +33,9 @@ internal static class HpMpTests
             check(chimes == 2, "a sound alert chimes when it appears, then every repeat time, and stops when it leaves");
         }
 
+        var wav = ToneWav.Build([(880, 0, 0.1), (1320, 0.12, 0.1)]);
+        check(wav.Length == 44 + (int)(0.22 * ToneWav.Rate) * 2 && wav[0] == (byte)'R' && wav.Skip(44).Any(b => b != 0), "page beep patterns become a WAV");
+
         var vm = File.ReadAllText(Path.GetFullPath(Path.Combine(formulasDir, "..", "..", "mwatch", "MWatch", "ViewModels", "MainViewModel.cs")));
         check(vm.Contains("if (!_v3) _vitalAlerts.Push") && vm.Contains("if (_v3) return") && vm.Contains("_vitalAlerts.Reset()"), "the old alert paths are off while elements are on");
     }
