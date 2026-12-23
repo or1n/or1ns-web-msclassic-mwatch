@@ -18,7 +18,7 @@ internal sealed class ElementDraw
     public Image? Icon;
     public VitalsReading? Vitals;
     public (string Label, string Value)[] Rows = [];
-    public List<(Image? Img, double Left, bool Item)> Buffs = [];
+    public List<(Image? Img, double Left, bool Item, int Duration)> Buffs = [];
     public double AreaH, AreaW;
     /// <summary>The panel's placement this frame (panels only).</summary>
     public PanelPlan? Plan;

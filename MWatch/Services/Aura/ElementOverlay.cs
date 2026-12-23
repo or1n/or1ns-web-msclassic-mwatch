@@ -163,7 +163,7 @@ public sealed class ElementOverlay : IDisposable
             });
         d.Rows = [.. rows]; d.Buffs.Clear();
         if (e.Show!.Buffs)
-            foreach (var b in list) if (b.Cls == "on") d.Buffs.Add((b.Icon is { Length: > 0 } u ? Icons.Cached(u, out _) : null, SecsLeftOrNaN(b), b.Item));
+            foreach (var b in list) if (b.Cls == "on") d.Buffs.Add((b.Icon is { Length: > 0 } u ? Icons.Cached(u, out _) : null, SecsLeftOrNaN(b), b.Item, b.Duration));
     }
     private double SecsLeftOrNaN(BuffInfo b) => ElementFeed.SecsLeft(b, Environment.TickCount64 - Feed.ReceivedAt);
 

@@ -44,6 +44,14 @@ public static class PanelLayouts
         return o;
     }
 
+    /// <summary>The shade picture for a buff (web shadeIndex): 0 covers the icon, 15 nothing; null = none.</summary>
+    public static int? ShadeIndex(double left, double duration) => double.IsFinite(left) && duration > 0 ? (int)Math.Max(0, Math.Min(15, Math.Floor(16 * left / duration))) : null;
+    /// <summary>What the game writes on a buff (web timeShown): whole minutes from 60 s, seconds 59 to 5, nothing in the last 4.</summary>
+    public static (bool Seconds, int Value)? TimeShown(double left)
+    {
+        if (!double.IsFinite(left)) return null; if (left >= 60) return (false, (int)Math.Min(9, Math.Floor(left / 60)));
+        int v = (int)Math.Ceiling(left); return v is >= 5 and <= 59 ? (true, v) : null;
+    }
     public sealed record Cells(bool Seconds, int[] Digit, int[] Outline);
     public sealed class Digits { public Dictionary<int, int[]> Seconds = new(), Minutes = new(); public int[] SecondsFill = { 220, 211, 59 }; }
 
