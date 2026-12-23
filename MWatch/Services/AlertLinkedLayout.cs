@@ -1,6 +1,6 @@
 namespace MWatch.Services;
 
-/// <summary>The linked alert layout (roadmap M6): icon and key are one unit, key sized as a ratio of the icon. Same fields as "arr" in overlay.json.</summary>
+/// <summary>The linked alert layout: icon and key are one unit, key sized as a ratio of the icon. Same fields as "arr" in overlay.json.</summary>
 public sealed record ArrLayout
 {
     public bool On { get; init; }
