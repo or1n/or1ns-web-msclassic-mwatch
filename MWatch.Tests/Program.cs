@@ -152,6 +152,13 @@ Check(StyleOf("") == "game" && StyleOf(",\"style\":\"maple\"") == "maple" && Sty
         Check(ops.Count == ex.Length && ops.Zip(ex).All(p => p.First.Argb == (uint)p.Second[0] && Near(p.First.X, p.Second[1]) && Near(p.First.Y, p.Second[2]) && Near(p.First.W, p.Second[3]) && Near(p.First.H, p.Second[4]) && Near(p.First.R, p.Second[5])), "bar style " + style + " " + Dbl(b, "w"));
     }
     static uint Rgb(string s) => 0xFF000000 | Convert.ToUInt32(s[1..], 16);
+    foreach (var c in sv.RootElement.GetProperty("deco").EnumerateArray())
+    {
+        var b = c.GetProperty("rect"); string skin = c.GetProperty("skin").GetString()!;
+        var ops = VitalsSkins.Deco(skin, Dbl(b, "x"), Dbl(b, "y"), Dbl(b, "w"), Dbl(b, "h"), Dbl(c, "k"));
+        var ex = c.GetProperty("expect").EnumerateArray().Select(e => e.EnumerateArray().Select(n => n.GetDouble()).ToArray()).ToArray();
+        Check(ops.Count == ex.Length && ops.Zip(ex).All(p => p.First.Argb == (uint)p.Second[0] && Near(p.First.X, p.Second[1]) && Near(p.First.Y, p.Second[2]) && Near(p.First.W, p.Second[3]) && Near(p.First.H, p.Second[4]) && Near(p.First.R, p.Second[5])), "skin deco " + skin);
+    }
     foreach (var p in sv.RootElement.GetProperty("skins").EnumerateObject())
     {
         var k = VitalsSkins.Of(p.Name); var e = p.Value;

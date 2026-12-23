@@ -25,9 +25,10 @@ internal static class PanelSkin
     public static void BuffsBack(Graphics g, RectangleF r, string gradient, float k)
     {
         if (r.Width <= 3 * k || r.Height <= 3 * k) return;
-        var skin = VitalsSkins.Of(gradient == "top" ? "panel" : gradient);
+        string id = gradient is "top" or "off" ? "panel" : gradient; var skin = VitalsSkins.Of(id);
         var sm = g.SmoothingMode; g.SmoothingMode = SmoothingMode.AntiAlias;
         using (var br = Vertical(r, skin.Stops)) { using var p = Round(r, k, 4 * k); g.FillPath(br, p); }
+        Ops(g, VitalsSkins.Deco(id, r.X, r.Y, r.Width, r.Height, k));
         using (var pen = new Pen(C(skin.Rim ?? PanelRules.BuffRim), k)) { using var p = Round(r, k * 1.5f, 4 * k); g.DrawPath(pen, p); }
         using (var pen = new Pen(C(skin.Outline), k)) { using var p = Round(r, k / 2, 5 * k); g.DrawPath(pen, p); }
         g.SmoothingMode = sm;
@@ -49,7 +50,7 @@ internal static class PanelSkin
     {
         if (r.Width <= 2 * k || r.Height <= 2 * k) return;
         var sm = g.SmoothingMode; g.SmoothingMode = SmoothingMode.AntiAlias; var skin = VitalsSkins.Of(look.Gradient);
-        if (look.Gradient != "off") { using var br = Vertical(r, skin.Stops); using var p = Round(r, k, 4 * k); g.FillPath(br, p); }
+        if (look.Gradient != "off") { using (var br = Vertical(r, skin.Stops)) { using var p = Round(r, k, 4 * k); g.FillPath(br, p); } Ops(g, VitalsSkins.Deco(look.Gradient, r.X, r.Y, r.Width, r.Height, k)); g.SmoothingMode = SmoothingMode.AntiAlias; }
         if (look.Frame) { using var br = skin.Rim is { } rim ? (Brush)new SolidBrush(C(rim)) : Vertical(r, PanelRules.FrameStops); using var pen = new Pen(br, k); using var p = Round(r, k * 1.5f, 4 * k); g.DrawPath(pen, p); }
         if (look.Outline) { using var pen = new Pen(C(skin.Outline), k); using var p = Round(r, k / 2, 5 * k); g.DrawPath(pen, p); }
         g.SmoothingMode = sm;

@@ -54,7 +54,7 @@ public sealed record AuraDoc(int Rev, int ParseFps, int RefW, int RefH, WatchSpe
 
     /// <summary>Text size is ALWAYS percent of the reference screen height, 0.5 to 30. An older stored value above 30 (a px guess) is divided by 10.8 once.</summary>
     /// <summary>Bar style: game, maple or plain; anything else is game (as formulas/overlay-v3.mjs).</summary>
-    public static string BarStyle(string s) => s is "game" or "maple" or "plain" or "party" or "boss" or "gloss" or "cells" or "capsule" ? s : "game";
+    public static string BarStyle(string s) => s is "game" or "maple" or "plain" or "party" or "boss" or "gloss" or "cells" or "capsule" or "slots" or "scroll" or "bevel" or "neon" or "stat" or "knob" ? s : "game";
     public static double SizePct(double v) => Math.Clamp(v > 30 ? v / 10.8 : v, 0.5, 30);
 
     private static Effects ParseEffects(JsonElement e, Effects? basis)
