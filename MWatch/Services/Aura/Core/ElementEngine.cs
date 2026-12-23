@@ -19,6 +19,10 @@ public sealed class ElementEngine
     public int Version { get; private set; }
     public void Touch() => Version++;
 
+    /// <summary>An alert with "sound" on appeared, or its repeat time passed: at most one chime per evaluation.</summary>
+    public event Action? Chime;
+    private long[] _chimed = [];
+
     /// <summary>The trigger-only view of an element (kind and when from the alert trigger; a panel is a readout that is always true).</summary>
     public static Aura TriggerView(Element e)
     {
@@ -77,6 +81,8 @@ public sealed class ElementEngine
     public int Evaluate(long now, int[] show)
     {
         var d = Doc; if (d is null) return 0;
+        if (_chimed.Length != d.Elements.Length) _chimed = new long[d.Elements.Length];
+        bool chime = false;
         int n = 0;
         for (int i = 0; i < d.Elements.Length && n < show.Length; i++)
         {
@@ -88,10 +94,12 @@ public sealed class ElementEngine
             }
             if (on && !_was[i]) { _activeSince[i] = now; _finishFrom[i] = 0; }
             if (!on && _was[i]) _finishFrom[i] = now;
+            if (on && e.IsAlert && e.RepeatSound && e.Trigger?.Source != "buff" && (!_was[i] || (e.RepeatMs > 0 && now - _chimed[i] >= e.RepeatMs))) { _chimed[i] = now; chime = true; }
             _was[i] = on;
             bool leaving = !on && _finishFrom[i] != 0 && e.Fx.Anim.FinishKind != "none" && now - _finishFrom[i] < e.Fx.Anim.FinishMs;
             if (on || leaving) show[n++] = i;
         }
+        if (chime) Chime?.Invoke();
         return n;
     }
 
