@@ -137,6 +137,9 @@ internal static class GaugeSprites
     }
 }
 
+/// <summary>How a colour goes onto a glyph picture: Flat paints every pixel; Multiply colours the white ink and keeps the dark edge; Ink also drops the edge.</summary>
+internal enum FontTint { Flat, Multiply, Ink }
+
 /// <summary>The game's own number fonts (the hub keeps the glyph pictures it extracted): digits drawn pixel for pixel, whole-number scale, no smoothing.</summary>
 internal static class GameFonts
 {
@@ -176,21 +179,25 @@ internal static class GameFonts
         if (n > 1) w += (n - 1) * track;
         return new Size((int)Math.Round(w * scale), (int)Math.Round(f.Height * scale));
     }
-    private static readonly Dictionary<(string, int), Bitmap> Tints = new();
+    private static readonly Dictionary<(string, int, FontTint), Bitmap> Tints = new();
     /// <summary>The font atlas painted in one colour (cached): the font is white ink, the game shows its small values in yellow-green.</summary>
-    private static Bitmap Tinted(string font, Bitmap atlas, Color c)
+    private static Bitmap Tinted(string font, Bitmap atlas, Color c, FontTint mode)
     {
         lock (Tints)
         {
-            if (Tints.TryGetValue((font, c.ToArgb()), out var t)) return t; t = new Bitmap(atlas.Width, atlas.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            if (Tints.TryGetValue((font, c.ToArgb(), mode), out var t)) return t; t = new Bitmap(atlas.Width, atlas.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             using var gg = Graphics.FromImage(t); using var ia = new System.Drawing.Imaging.ImageAttributes();
-            ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(new[] { new float[] { 0, 0, 0, 0, 0 }, [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 1, 0], [c.R / 255f, c.G / 255f, c.B / 255f, 0, 1] }));
-            gg.DrawImage(atlas, new Rectangle(0, 0, atlas.Width, atlas.Height), 0, 0, atlas.Width, atlas.Height, GraphicsUnit.Pixel, ia); Tints[(font, c.ToArgb())] = t; return t;
+            float r = c.R / 255f, gr = c.G / 255f, b = c.B / 255f, a = c.A / 255f;
+            ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix(mode == FontTint.Flat
+                ? new[] { new float[] { 0, 0, 0, 0, 0 }, [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, a, 0], [r, gr, b, 0, 1] }
+                : new[] { new float[] { r, 0, 0, 0, 0 }, [0, gr, 0, 0, 0], [0, 0, b, 0, 0], [0, 0, 0, a, 0], [0, 0, 0, 0, 1] }));
+            gg.DrawImage(atlas, new Rectangle(0, 0, atlas.Width, atlas.Height), 0, 0, atlas.Width, atlas.Height, GraphicsUnit.Pixel, ia); if (mode == FontTint.Ink) for (int y = 0; y < t.Height; y++) for (int x = 0; x < t.Width; x++) { var p = atlas.GetPixel(x, y); if (0.3 * p.R + 0.59 * p.G + 0.11 * p.B < 140) t.SetPixel(x, y, Color.Transparent); }
+            Tints[(font, c.ToArgb(), mode)] = t; return t;
         }
     }
-    public static void Draw(Graphics g, string text, string font, double x, double y, double scale, Color? tint = null, double track = 0)
+    public static void Draw(Graphics g, string text, string font, double x, double y, double scale, Color? tint = null, double track = 0, FontTint mode = FontTint.Flat)
     {
-        if (_fonts is null || !_fonts.TryGetValue(font, out var f)) return; var atlas = tint is { } tc ? Tinted(font, f.Atlas, tc) : f.Atlas;
+        if (_fonts is null || !_fonts.TryGetValue(font, out var f)) return; var atlas = tint is { } tc ? Tinted(font, f.Atlas, tc, mode) : f.Atlas;
         double pen = x;
         foreach (var c in text)
         {
