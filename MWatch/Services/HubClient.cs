@@ -29,6 +29,8 @@ public sealed class HubClient : IAsyncDisposable
     public event Action<KeyRequest>? KeyAsked;
     /// <summary>A new HP / MP / EXP reading (raw JSON, the same shape as api/vitals/state), pushed the moment the page posts it.</summary>
     public event Action<string>? Vitals;
+    /// <summary>A sound the page asks MWatch to play in its place (raw JSON).</summary>
+    public event Action<string>? Sound;
     /// <summary>The HP/MP alert config the web app saved (raw JSON).</summary>
     public event Action<string>? HpMp;
     public event Action<string>? HotkeysChanged;
@@ -131,6 +133,7 @@ public sealed class HubClient : IAsyncDisposable
                 case "overlayconfig": { using var od = JsonDocument.Parse(data); if (od.RootElement.TryGetProperty("rev", out var rv) && rv.ValueKind == JsonValueKind.Number && rv.GetInt32() != ElementRev) _ = ReloadElementsAsync(false); break; }
                 case "session": { using var sd = JsonDocument.Parse(data); if (sd.RootElement.TryGetProperty("paused", out var pv) && pv.ValueKind is JsonValueKind.True or JsonValueKind.False) SessionPaused?.Invoke(pv.GetBoolean()); break; }
                 case "vitals": Vitals?.Invoke(data); break;
+                case "sound": Sound?.Invoke(data); break;
                 case "hpmp": HpMp?.Invoke(data); break;
                 case "hotkeys": HotkeysChanged?.Invoke(data); break;
                 case "inventory": { using var jd = JsonDocument.Parse(data); if (jd.RootElement.TryGetProperty("meso", out var mv) && mv.ValueKind == JsonValueKind.Number) Meso?.Invoke(mv.GetDouble()); break; }
