@@ -20,7 +20,7 @@ internal static class PanelTests
         check(PanelRules.Place([0, 900, 400, 50], 376, 200, 1920, 1080).Top == 750 && PanelRules.Place([0, 10, 400, 50], 376, 200, 1920, 1080).Top == 10, "lower half grows upward");
         check(PanelRules.BuffsWidth(3, 32) == 3 * 32 + 4 * 4, "buffs row width");
         var inside = VitalsLook.Presets["compact"];
-        check(PanelRules.GaugeValue("12[42.31%]", inside) == "" && PanelRules.GaugeValue("[1/2]", inside) == "[1/2]" && PanelRules.GaugeValue("12[42.31%]", VitalsLook.Game) != "", "EXP value skipped only when a percent is shown");
+        check(PanelRules.GaugeValue("12[42.31%]", inside) == "[12]" && PanelRules.GaugeValue("[42.31%]", inside) == "" && PanelRules.GaugeValue("[1/2]", inside) == "[1/2]" && PanelRules.GaugeValue("12[42.31%]", VitalsLook.Game) != "", "EXP value skipped only when a percent is shown");
         uint[] all = [.. PanelRules.PanelStops, .. PanelRules.TopStops, .. PanelRules.FrameStops, PanelRules.Outline, PanelRules.Plate, PanelRules.RowLine, PanelRules.Label, PanelRules.Value, PanelRules.Shadow, PanelRules.Trough];
         check(all.All(c => c >> 24 == 0xFF), "every panel colour has alpha 255");
         var white = VitalsLook.Normalize(System.Text.Json.JsonDocument.Parse("""{"preset":"white"}""").RootElement);

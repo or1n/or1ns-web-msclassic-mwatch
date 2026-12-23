@@ -16,7 +16,9 @@ internal static class GaugeDraw
         GaugeSprites.Load(); GameFonts.Load(); if (!GaugeSprites.Ready || !GameFonts.Ready) return false;
         string value = PanelRules.GaugeValue(AuraRender.BlockText(stat, pct, v), look), percent = pct.ToString(stat == "exp" ? "0.00" : "0", CultureInfo.InvariantCulture) + "%";
         int lw = GaugeSprites.LabelWidth(stat); if (lw == 0) return false;
-        double vw = GameFonts.Measure(value, Font, 1, look.ValueTrack).Width, pw = GameFonts.Measure(percent, Font, 1, look.PercentTrack).Width, lwt = lw + GaugeSprites.LabelSpacing(stat, look.LabelTrack);
+        var runs = value.Length > 0 ? GaugeText.Runs(value, look.Brackets) : []; List<(string Text, bool Head)> pct2 = [(percent, false)];
+        GameFont.Load();
+        double vw = GaugeText.Width(runs, look, look.ValueTrack), pw = GaugeText.Width(pct2, look, look.PercentTrack), lwt = lw + GaugeSprites.LabelSpacing(stat, look.LabelTrack);
         int k = Math.Max(1, (int)Math.Round(rf.Height / look.Layout(rf.Width, 1, lwt, vw, pw).H));
         var L = look.Layout(rf.Width, k, lwt * k, vw * k, pw * k);
         double ox = rf.X, oy = rf.Y + (rf.Height - L.H) / 2;
@@ -35,17 +37,9 @@ internal static class GaugeDraw
         if (boxed && L.Label is { } nb) PanelSkin.Ops(g, VitalsSkins.Cornered(VitalsSkins.LabelFor(look.Gradient, ox + nb.X, oy + nb.Y, lwt * k * nb.S, VitalsLook.LabelH * k * nb.S, k), look.Corners));
         static bool On(string pos) => pos.StartsWith("inside", StringComparison.Ordinal);
         if (L.Label is { } lb) GaugeSprites.DrawLabelSpaced(g, stat, (float)(ox + lb.X), (float)(oy + lb.Y), (float)(k * lb.S), look.LabelTrack, light && !boxed && !On(look.LabelPos) ? PanelSkin.C(PanelRules.Ink) : null);
-        // text on the gauge gets a one-game-pixel dark edge in the game's letters: the empty part of the game's gauge is light grey
-        void Put(VitalsLook.Item? at, string pos, Action<double, double, double, Color?> paint)
-        {
-            if (at is null) return;
-            double x = ox + at.X, y = oy + at.Y, s = k * at.S;
-            if (On(pos)) foreach (var (dx, dy) in Edge) paint(x + dx * s, y + dy * s, s, PanelSkin.C(PanelRules.Edge));
-            paint(x, y, s, null);
-        }
-        bool ink = light && !On(look.ValuePos);
-        Put(L.Value, look.ValuePos, (x, y, s, edge) => Value(g, value, x, y, s, look.ValueTrack, edge ?? (ink ? PanelSkin.C(PanelRules.Ink) : Color.White), edge ?? (ink ? PanelSkin.C(PanelRules.InkValue) : Color.FromArgb(180, 220, 60))));
-        Put(L.Percent, look.PercentPos, (x, y, s, edge) => GameFonts.Draw(g, percent, Font, x, y, s, edge ?? (light && !On(look.PercentPos) ? PanelSkin.C(PanelRules.Ink) : Color.White), look.PercentTrack));
+        // value and percent: font, colour, brackets, outline, shadow and glow from the look (GaugeText, as web overlay-bar-text.mjs)
+        if (L.Value is { } vi) Paint(g, runs, ox + vi.X, oy + vi.Y, k * vi.S, look, true, On(look.ValuePos), light, look.ValueTrack);
+        if (L.Percent is { } pi) Paint(g, pct2, ox + pi.X, oy + pi.Y, k * pi.S, look, false, On(look.PercentPos), light, look.PercentTrack);
         return true;
     }
 
@@ -58,12 +52,28 @@ internal static class GaugeDraw
         return [new(0xFFD9B98A, x, y, w, h, 0), new(0xFF1B1D1E, x + l, y + l, w - 2 * l, h - 2 * l, 0), new(c, x + l, y + l, (w - 2 * l) * f, h - 2 * l, 0)];
     }
 
-    /// <summary>A value text: the plain number before the first "[" in the head colour, the bracket part in the value colour.</summary>
-    private static void Value(Graphics g, string text, double x, double y, double s, double track, Color head, Color tail)
+    private static void Paint(Graphics g, List<(string Text, bool Head)> runs, double x, double y, double s, VitalsLook look, bool value, bool inside, bool light, double track)
     {
-        int cut = text.IndexOf('['); double w = 0;
-        if (cut > 0) { GameFonts.Draw(g, text[..cut], Font, x, y, s, head, track); w = GameFonts.Measure(text[..cut], Font, 1, track).Width * s + (2 + track) * s; }
-        GameFonts.Draw(g, cut > 0 ? text[cut..] : text, Font, x + w, y, s, tail, track);
+        string own = value ? look.ValueColor : look.PercentColor; bool ink = light && !inside, edge = look.TextOutline && !ink, pixel = look.TextFont == "pixel";
+        double at = x;
+        foreach (var (text, head) in runs)
+        {
+            var c = own.Length == 7 ? ColorTranslator.FromHtml(own) : ink ? PanelSkin.C(value && !head ? PanelRules.InkValue : PanelRules.Ink) : value && !head ? Color.FromArgb(180, 220, 60) : Color.White;
+            float fx = (float)at, fy = (float)y, size = (float)(7 * s);
+            if (look.TextFont == "bar")
+            {
+                Color Of(char ch) => own.Length == 7 ? c : value && ch is '[' or ']' ? Color.FromArgb(180, 220, 60) : Color.White;
+                if (look.TextGlow) foreach (var (dx, dy) in Edge) GaugeText.DrawBar(g, text, at + dx * s * 1.4, y + dy * s * 1.4, s, _ => Color.FromArgb(28, own.Length == 7 ? c : Color.White), track, false);
+                if (look.TextShadow) GaugeText.DrawBar(g, text, at, y + 1.4 * s, s, _ => Color.FromArgb(190, 0, 0, 0), track, false);
+                at += GaugeText.DrawBar(g, text, at, y, s, Of, track, look.TextOutline) + (1 + track) * s; continue;
+            }
+            if (!pixel) { GaugeText.Draw(g, text, fx, fy, size, c, edge, look.TextShadow, look.TextGlow ? c : null, (float)(track * s)); at += GaugeText.Measure(text, size, (float)(track * s)) + (3 + track) * s; continue; }
+            if (look.TextGlow) foreach (var (dx, dy) in Edge) GameFonts.Draw(g, text, Font, at + dx * s * 2, y + dy * s * 2, s, Color.FromArgb(45, c), track);
+            if (look.TextShadow) GameFonts.Draw(g, text, Font, at, y + 1.4 * s, s, Color.FromArgb(190, 0, 0, 0), track);
+            if (edge) foreach (var (dx, dy) in Edge) GameFonts.Draw(g, text, Font, at + dx * s, y + dy * s, s, PanelSkin.C(PanelRules.Edge), track);
+            GameFonts.Draw(g, text, Font, at, y, s, c, track);
+            at += GameFonts.Measure(text, Font, 1, track).Width * s + (2 + track) * s;
+        }
     }
 
     /// <summary>The gauge alone at (gx, y), width gw, scale s: trough, fill cut at the percentage, the 10 % marks, the 3-slice frame. Height 16 s.</summary>

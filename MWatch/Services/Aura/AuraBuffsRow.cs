@@ -1,5 +1,4 @@
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Globalization;
 using MWatch.Services;
 using Image = System.Drawing.Image;
@@ -11,19 +10,21 @@ internal static class AuraBuffsRow
 {
     /// <summary>A game picture from the hub, without waiting: null until it has arrived (the next frame has it).</summary>
     private static Image? Pic(string path) { var img = Icons.Cached(path, out var known); if (!known) Icons.Warm([path]); return img; }
-    /// <summary>The seconds: large, yellow, dark edged, with a warm glow, centred on the icon (web drawSeconds).</summary>
+    private static readonly (int X, int W)[] Large = [(0, 10), (11, 8), (20, 9), (30, 9), (40, 10), (51, 10), (62, 10), (73, 10), (84, 10), (95, 10)];
+    private static readonly Dictionary<int, Bitmap> Painted = [];
+    /// <summary>The seconds on an icon: the game's own cooldown digits where the game sets them on the 32 px icon (web drawSeconds).</summary>
     private static void Seconds(Graphics g, int value, RectangleF q)
     {
-        float s = q.Width; var sm = g.SmoothingMode; g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var family = GameFont.Family(); var style = family.IsStyleAvailable(FontStyle.Bold) ? FontStyle.Bold : FontStyle.Regular;
-        using var path = new GraphicsPath(); using var format = new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        path.AddString(value.ToString(CultureInfo.InvariantCulture), family, (int)style, s * 0.6f, new PointF(q.X + s / 2, q.Y + s * 0.53f), format);
-        // the glow: wider and fainter edges behind the dark one
-        foreach (var (w, a) in new[] { (0.34f, 40), (0.26f, 70), (0.19f, 120) }) { using var glow = new Pen(Color.FromArgb(a, 255, 190, 0), s * w) { LineJoin = LineJoin.Round }; g.DrawPath(glow, path); }
-        using (var edge = new Pen(Color.FromArgb(255, 20, 16, 10), s * 0.13f) { LineJoin = LineJoin.Round }) g.DrawPath(edge, path);
-        var box = path.GetBounds();
-        if (box.Height > 0) { using var fill = new LinearGradientBrush(new PointF(0, box.Top - 1), new PointF(0, box.Bottom + 1), Color.FromArgb(255, 247, 168), Color.FromArgb(242, 197, 24)); g.FillPath(fill, path); }
-        g.SmoothingMode = sm;
+        if (!Painted.TryGetValue(value, out var bmp))
+        {
+            if (Pic("/data/sprites/hud/fonts/cooldown-large.png") is not { } atlas) return;
+            var parts = value.ToString(CultureInfo.InvariantCulture).Select(ch => Large[ch - '0']).ToList();
+            int at = (32 - (parts.Sum(p => p.W) - 2 * (parts.Count - 1))) / 2;
+            bmp = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (var bg = Graphics.FromImage(bmp)) foreach (var (ax, w) in parts) { bg.DrawImage(atlas, new Rectangle(at, 10, w, 13), new Rectangle(ax, 0, w, 13), GraphicsUnit.Pixel); at += w - 2; }
+            Painted[value] = bmp;
+        }
+        SharpScale.Draw(g, bmp, q);
     }
 
     /// <summary>The buffs row of a panel at (x, y): size, spacing and padding from <paramref name="r"/>, buff slot and background from the look.</summary>

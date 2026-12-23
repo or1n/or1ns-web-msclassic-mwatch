@@ -81,6 +81,10 @@ public static class PanelRules
     public static (double X, double Y) GluedBuffs(BuffSize r, double left, double top, double pw, double ph, bool above, double W, double H, string align = "center", double? gap = null) =>
         (Math.Round(Math.Max(0, Math.Min(W - r.W, align == "left" ? left : align == "right" ? left + pw - r.W : left + (pw - r.W) / 2))), Math.Round(above ? top - (gap ?? 0.01 * H) - r.H : top + ph + (gap ?? 0.01 * H)));
 
-    /// <summary>A gauge's value text is left out when a percent is shown and the value has no "/" (EXP's value is its percent).</summary>
-    public static string GaugeValue(string value, VitalsLook look) => look.PercentPos != "hidden" && !value.Contains('/') ? "" : value;
+    /// <summary>With the percent shown beside it, a value drops its own percent: EXP "1372[0.18%]" becomes "[1372]", a bare percent becomes nothing.</summary>
+    public static string GaugeValue(string value, VitalsLook look)
+    {
+        if (look.PercentPos == "hidden" || value.Contains('/')) return value;
+        int at = value.IndexOf('['); return at > 0 ? $"[{value[..at]}]" : "";
+    }
 }

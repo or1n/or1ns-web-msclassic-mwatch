@@ -9,7 +9,8 @@ public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string 
     double LabelSize = 1, double ValueSize = 1, double BarHeight = 1, double Gap = 1, string Stripes = "soft", double RowPad = 0, double ColPad = 10,
     double BuffSize = 1.35, double BuffGap = 5, double BuffPad = 5, string BuffStyle = "plate", bool BuffBack = true,
     string MarkColor = "", string BuffAlign = "center", double BarPadX = 4, double BarPadY = 3, double CellPadX = 4, double CellPadY = 2,
-    double LabelTrack = 0, double ValueTrack = 0, double PercentTrack = 0, double DetailTrack = 0, double BuffPadX = 3, double BuffPadY = 3, string Corners = "round", double BuffDistance = 11, bool BoxVitals = true, bool BoxDetails = true, bool BoxBuffs = true)
+    double LabelTrack = 0, double ValueTrack = 0, double PercentTrack = 0, double DetailTrack = 0, double BuffPadX = 3, double BuffPadY = 3, string Corners = "round", double BuffDistance = 11, bool BoxVitals = true, bool BoxDetails = true, bool BoxBuffs = true,
+    string TextFont = "bar", string ValueColor = "", string PercentColor = "", double PercentSize = 1, bool Brackets = true, bool TextOutline = true, bool TextShadow = false, bool TextGlow = false)
 {
     public static readonly string[] Gradients = ["off", "panel", "top", "white", "window", "minimap", "wood", "parchment", "lime", "rose", "dusk", "inventory", "equip", "stats", "options", "keyboard", "shop", "notice", "special", "beauty", "scroll", "book", "sticky", "tooltip", "wooden"], Aligns = ["left", "center", "right"], CornerStyles = ["round", "square"], Positions = ["above", "inside-left", "inside-center", "inside-right", "beside", "hidden"],
         StripeStyles = ["none", "soft", "line", "notch", "tick", "blocks"], BuffStyles = ["plate", "icon"], PresetNames = ["game", "white", "compact", "minimal", "top-strip", "outline-only", "custom"];
@@ -64,12 +65,16 @@ public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string 
             Hex(o, "markColor", b.MarkColor), Pick(o, "buffAlign", Aligns, b.BuffAlign),
             Size(o, "barPadX", 0, 60, b.BarPadX), Size(o, "barPadY", 0, 60, b.BarPadY), Size(o, "cellPadX", 0, 60, b.CellPadX), Size(o, "cellPadY", 0, 40, b.CellPadY),
             Size(o, "labelTrack", -1, 12, b.LabelTrack), Size(o, "valueTrack", -1, 12, b.ValueTrack), Size(o, "percentTrack", -1, 12, b.PercentTrack), Size(o, "detailTrack", -1, 12, b.DetailTrack),
-            Size(o, "buffPadX", 0, 40, b.BuffPadX), Size(o, "buffPadY", 0, 40, b.BuffPadY), Pick(o, "corners", CornerStyles, b.Corners), Size(o, "buffDistance", 0, 200, b.BuffDistance), Bool(o, "boxVitals", b.BoxVitals), Bool(o, "boxDetails", b.BoxDetails), Bool(o, "boxBuffs", b.BoxBuffs));
+            Size(o, "buffPadX", 0, 40, b.BuffPadX), Size(o, "buffPadY", 0, 40, b.BuffPadY), Pick(o, "corners", CornerStyles, b.Corners), Size(o, "buffDistance", 0, 200, b.BuffDistance), Bool(o, "boxVitals", b.BoxVitals), Bool(o, "boxDetails", b.BoxDetails), Bool(o, "boxBuffs", b.BoxBuffs),
+            Pick(o, "textFont", ["bar", "game", "pixel"], b.TextFont), Hex(o, "valueColor", b.ValueColor), Hex(o, "percentColor", b.PercentColor),
+            Size(o, "percentSize", 0.5, 5, Size(o, "valueSize", 0.5, 5, b.ValueSize)), Bool(o, "brackets", b.Brackets), Bool(o, "textOutline", b.TextOutline), Bool(o, "textShadow", b.TextShadow), Bool(o, "textGlow", b.TextGlow));
     }
 
     /// <summary>The look as the stored object (field names of vitals-look.json).</summary>
     public JsonObject ToJson() => new()
     {
+        ["textFont"] = TextFont, ["valueColor"] = ValueColor, ["percentColor"] = PercentColor, ["percentSize"] = PercentSize, ["brackets"] = Brackets,
+        ["textOutline"] = TextOutline, ["textShadow"] = TextShadow, ["textGlow"] = TextGlow,
         ["preset"] = Preset, ["frame"] = Frame, ["outline"] = Outline, ["gradient"] = Gradient, ["labelPos"] = LabelPos, ["valuePos"] = ValuePos, ["percentPos"] = PercentPos,
         ["labelSize"] = LabelSize, ["valueSize"] = ValueSize, ["barHeight"] = BarHeight, ["gap"] = Gap, ["stripes"] = Stripes, ["rowPad"] = RowPad, ["colPad"] = ColPad,
         ["buffSize"] = BuffSize, ["buffGap"] = BuffGap, ["buffPad"] = BuffPad, ["buffStyle"] = BuffStyle, ["buffBack"] = BuffBack, ["markColor"] = MarkColor, ["buffAlign"] = BuffAlign, ["barPadX"] = BarPadX, ["barPadY"] = BarPadY, ["cellPadX"] = CellPadX, ["cellPadY"] = CellPadY, ["labelTrack"] = LabelTrack, ["valueTrack"] = ValueTrack, ["percentTrack"] = PercentTrack, ["detailTrack"] = DetailTrack, ["buffPadX"] = BuffPadX, ["buffPadY"] = BuffPadY, ["corners"] = Corners, ["buffDistance"] = BuffDistance, ["boxVitals"] = BoxVitals, ["boxDetails"] = BoxDetails, ["boxBuffs"] = BoxBuffs,
@@ -88,7 +93,7 @@ public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string 
     {
         double gap = Gap * k, pad = Frame || Outline || Gradient != "off" ? 2 * k : 0, padX = pad + BarPadX * k, padY = pad + BarPadY * k, gh = GaugeH * k * BarHeight;
         var items = new List<Part>();
-        foreach (var (n, iw, ih, s, pos) in new[] { (0, labelW, LabelH * k, LabelSize, LabelPos), (1, valueW, ValueH * k, ValueSize, ValuePos), (2, percentW, ValueH * k, ValueSize, PercentPos) })
+        foreach (var (n, iw, ih, s, pos) in new[] { (0, labelW, LabelH * k, LabelSize, LabelPos), (1, valueW, ValueH * k, ValueSize, ValuePos), (2, percentW, ValueH * k, PercentSize, PercentPos) })
             if (pos != "hidden" && iw > 0) items.Add(new Part { N = n, Pos = pos, S = s, W = iw * s, H = ih * s });
         List<Part> At(string pos) => [.. items.Where(i => i.Pos == pos)];
         static double Span(List<Part> l, double g) => l.Sum(i => i.W) + Math.Max(0, l.Count - 1) * g;
