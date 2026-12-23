@@ -10,7 +10,7 @@ public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string 
     double BuffSize = 1.35, double BuffGap = 5, double BuffPad = 5, string BuffStyle = "plate", bool BuffBack = true,
     string MarkColor = "", string BuffAlign = "center")
 {
-    public static readonly string[] Gradients = ["off", "panel", "top", "white", "window", "minimap", "wood", "parchment", "lime", "rose", "dusk"], Aligns = ["left", "center", "right"], Positions = ["above", "inside-left", "inside-center", "inside-right", "beside", "hidden"],
+    public static readonly string[] Gradients = ["off", "panel", "top", "white", "window", "minimap", "wood", "parchment", "lime", "rose", "dusk", "inventory", "equip", "stats", "options", "keyboard", "shop", "notice", "special", "beauty", "scroll", "book", "sticky", "tooltip", "wooden"], Aligns = ["left", "center", "right"], Positions = ["above", "inside-left", "inside-center", "inside-right", "beside", "hidden"],
         StripeStyles = ["none", "soft", "line", "notch", "tick", "blocks"], BuffStyles = ["plate", "icon"], PresetNames = ["game", "white", "compact", "minimal", "top-strip", "outline-only", "custom"];
     public static readonly Dictionary<string, VitalsLook> Presets = new()
     {
@@ -57,9 +57,9 @@ public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string 
         string preset = Pick(o, "preset", PresetNames, "game"); var b = Presets.GetValueOrDefault(preset) ?? Game;
         return new VitalsLook(preset, Bool(o, "frame", b.Frame), Bool(o, "outline", b.Outline), Pick(o, "gradient", Gradients, b.Gradient),
             Pick(o, "labelPos", Positions, b.LabelPos), Pick(o, "valuePos", Positions, b.ValuePos), Pick(o, "percentPos", Positions, b.PercentPos),
-            Size(o, "labelSize", 0.5, 3, b.LabelSize), Size(o, "valueSize", 0.5, 3, b.ValueSize), Size(o, "barHeight", 0.5, 3, b.BarHeight), Size(o, "gap", 0, 8, b.Gap),
-            Pick(o, "stripes", StripeStyles, b.Stripes), Size(o, "rowPad", 0, 12, b.RowPad), Size(o, "colPad", 0, 40, b.ColPad),
-            Size(o, "buffSize", 0.5, 3, b.BuffSize), Size(o, "buffGap", 0, 24, b.BuffGap), Size(o, "buffPad", 0, 24, b.BuffPad), Pick(o, "buffStyle", BuffStyles, b.BuffStyle), Bool(o, "buffBack", b.BuffBack),
+            Size(o, "labelSize", 0.5, 5, b.LabelSize), Size(o, "valueSize", 0.5, 5, b.ValueSize), Size(o, "barHeight", 0.5, 6, b.BarHeight), Size(o, "gap", 0, 100, b.Gap),
+            Pick(o, "stripes", StripeStyles, b.Stripes), Size(o, "rowPad", 0, 60, b.RowPad), Size(o, "colPad", 0, 200, b.ColPad),
+            Size(o, "buffSize", 0.5, 5, b.BuffSize), Size(o, "buffGap", 0, 100, b.BuffGap), Size(o, "buffPad", 0, 100, b.BuffPad), Pick(o, "buffStyle", BuffStyles, b.BuffStyle), Bool(o, "buffBack", b.BuffBack),
             Hex(o, "markColor", b.MarkColor), Pick(o, "buffAlign", Aligns, b.BuffAlign));
     }
 

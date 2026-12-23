@@ -36,7 +36,7 @@ internal static class PanelTests
         check(above.X == 213 && above.Y == Math.Round(700 - 10.8 - bz.H) && below.Y == Math.Round(700 + 120 + 10.8), "buffs row is centred on the panel, above or below");
         check(PanelRules.Place([0, 10, 400, 50], 376, 200, 1920, 1080, 64, true).Top == 64 && PanelRules.Place([0, 1000, 400, 80], 376, 200, 1920, 1080, 64, false).Top == 1080 - 200 - 64, "the panel makes room for the buffs row");
         var old = VitalsLook.Normalize(System.Text.Json.JsonDocument.Parse("""{"preset":"custom","labelPos":"inside","valuePos":"right","percentPos":"top","stripes":false,"labelSize":1.234,"barHeight":9,"buffStyle":"x"}""").RootElement);
-        check(old is { LabelPos: "inside-left", ValuePos: "beside", PercentPos: "above", Stripes: "none", LabelSize: 1.23, BarHeight: 3, BuffStyle: "plate" }, "old values are upgraded, sizes keep 2 decimals");
+        check(old is { LabelPos: "inside-left", ValuePos: "beside", PercentPos: "above", Stripes: "none", LabelSize: 1.23, BarHeight: 6, BuffStyle: "plate" }, "old values are upgraded, sizes keep 2 decimals");
         check(PanelLayouts.Stripes(0, 0, 100, 1, 100, "none").Count == 0 && PanelLayouts.Stripes(0, 0, 100, 1, 100, "soft").Count == 18 && PanelLayouts.Stripes(0, 0, 100, 1, 25, "line").Count == 2
             && PanelLayouts.Stripes(0, 0, 100, 1, 100, "notch").Count == 18 && PanelLayouts.Stripes(0, 0, 100, 2, 0, "blocks") is { Count: 9 } bl && bl[0] is { X: 10, Y: 2, W: 4, H: 28, Argb: 0xFF0E101A }
             && PanelLayouts.Stripes(0, 0, 100, 1, 100, "tick")[0] is { Y: 11, H: 4, Argb: 0x8CFFFFFF }, "stripe styles");
