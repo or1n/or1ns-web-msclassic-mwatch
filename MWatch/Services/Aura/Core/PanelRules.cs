@@ -41,12 +41,12 @@ public static class PanelRules
     {
         double inner = Math.Max(0, w - 2 * Pad), bh = stats > 0 ? look.Layout(inner, 1, 1, 1, 1).H : 0;
         var g = LayoutGrid(rows, map, inner, look.RowPad, look.ColPad, look.CellPadY); double stacked = stats * bh + Math.Max(0, stats - 1) * look.Gap;
-        bool side = stats > 1 && stacked + (g.H > 0 ? g.H + SectionGap : 0) + 2 * Pad > avail && (inner - (stats - 1) * 2 * look.Gap) / stats >= MinSideW;
+        bool side = stats > 1 && stacked + (g.H > 0 ? g.H + look.SectionGap : 0) + 2 * Pad > avail && (inner - (stats - 1) * 2 * look.Gap) / stats >= MinSideW;
         double barsH = stats > 0 ? side ? bh : stacked : 0, bw = side ? (inner - (stats - 1) * 2 * look.Gap) / stats : inner, barsY = 0, gridY = 0, y = Pad; bool any = false;
         foreach (var bars in order == "details-first" ? new[] { false, true } : [true, false])
         {
             double h = bars ? barsH : g.H; if (h <= 0) continue;
-            if (any) y += SectionGap;
+            if (any) y += look.SectionGap;
             if (bars) barsY = y; else gridY = y;
             y += h; any = true;
         }

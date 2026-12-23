@@ -8,9 +8,9 @@ namespace MWatch.Aura;
 public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string Gradient, string LabelPos, string ValuePos, string PercentPos,
     double LabelSize = 1, double ValueSize = 1, double BarHeight = 1, double Gap = 1, string Stripes = "soft", double RowPad = 0, double ColPad = 10,
     double BuffSize = 1.35, double BuffGap = 5, double BuffPad = 5, string BuffStyle = "plate", bool BuffBack = true,
-    string MarkColor = "", string BuffAlign = "center", double BarPadX = 4, double BarPadY = 3, double CellPadX = 4, double CellPadY = 2,
+    string MarkColor = "", string BuffAlign = "center", double BarPadX = 4, double BarPadY = 1, double CellPadX = 4, double CellPadY = 0,
     double LabelTrack = 0, double ValueTrack = 0, double PercentTrack = 0, double DetailTrack = 0, double BuffPadX = 3, double BuffPadY = 3, string Corners = "round", double BuffDistance = 11, bool BoxVitals = true, bool BoxDetails = true, bool BoxBuffs = true,
-    string TextFont = "bar", string ValueColor = "", string PercentColor = "", double PercentSize = 1, bool Brackets = true, bool TextOutline = true, bool TextShadow = false, bool TextGlow = false)
+    string TextFont = "bar", string ValueColor = "", string PercentColor = "", double PercentSize = 1, bool Brackets = true, bool TextOutline = true, bool TextShadow = false, bool TextGlow = false, double SectionGap = 3)
 {
     public static readonly string[] Gradients = ["off", "panel", "top", "white", "window", "minimap", "wood", "parchment", "lime", "rose", "dusk", "inventory", "equip", "stats", "options", "keyboard", "shop", "notice", "special", "beauty", "scroll", "book", "sticky", "tooltip", "wooden"], Aligns = ["left", "center", "right"], CornerStyles = ["round", "square"], Positions = ["above", "inside-left", "inside-center", "inside-right", "beside", "hidden"],
         StripeStyles = ["none", "soft", "line", "notch", "tick", "blocks"], BuffStyles = ["plate", "icon"], PresetNames = ["game", "white", "compact", "minimal", "top-strip", "outline-only", "custom"];
@@ -63,17 +63,17 @@ public sealed record VitalsLook(string Preset, bool Frame, bool Outline, string 
             Pick(o, "stripes", StripeStyles, b.Stripes), Size(o, "rowPad", 0, 60, b.RowPad), Size(o, "colPad", 0, 200, b.ColPad),
             Size(o, "buffSize", 0.5, 5, b.BuffSize), Size(o, "buffGap", 0, 100, b.BuffGap), Size(o, "buffPad", 0, 100, b.BuffPad), Pick(o, "buffStyle", BuffStyles, b.BuffStyle), Bool(o, "buffBack", b.BuffBack),
             Hex(o, "markColor", b.MarkColor), Pick(o, "buffAlign", Aligns, b.BuffAlign),
-            Size(o, "barPadX", 0, 60, b.BarPadX), Size(o, "barPadY", 0, 60, b.BarPadY), Size(o, "cellPadX", 0, 60, b.CellPadX), Size(o, "cellPadY", 0, 40, b.CellPadY),
+            Size(o, "barPadX", 0, 60, b.BarPadX), Size(o, "barPadY", -2, 60, b.BarPadY), Size(o, "cellPadX", 0, 60, b.CellPadX), Size(o, "cellPadY", -2, 40, b.CellPadY),
             Size(o, "labelTrack", -1, 12, b.LabelTrack), Size(o, "valueTrack", -1, 12, b.ValueTrack), Size(o, "percentTrack", -1, 12, b.PercentTrack), Size(o, "detailTrack", -1, 12, b.DetailTrack),
             Size(o, "buffPadX", 0, 40, b.BuffPadX), Size(o, "buffPadY", 0, 40, b.BuffPadY), Pick(o, "corners", CornerStyles, b.Corners), Size(o, "buffDistance", 0, 200, b.BuffDistance), Bool(o, "boxVitals", b.BoxVitals), Bool(o, "boxDetails", b.BoxDetails), Bool(o, "boxBuffs", b.BoxBuffs),
             Pick(o, "textFont", ["bar", "game", "pixel"], b.TextFont), Hex(o, "valueColor", b.ValueColor), Hex(o, "percentColor", b.PercentColor),
-            Size(o, "percentSize", 0.5, 5, Size(o, "valueSize", 0.5, 5, b.ValueSize)), Bool(o, "brackets", b.Brackets), Bool(o, "textOutline", b.TextOutline), Bool(o, "textShadow", b.TextShadow), Bool(o, "textGlow", b.TextGlow));
+            Size(o, "percentSize", 0.5, 5, Size(o, "valueSize", 0.5, 5, b.ValueSize)), Bool(o, "brackets", b.Brackets), Bool(o, "textOutline", b.TextOutline), Bool(o, "textShadow", b.TextShadow), Bool(o, "textGlow", b.TextGlow), Size(o, "sectionGap", -2, 60, b.SectionGap));
     }
 
     /// <summary>The look as the stored object (field names of vitals-look.json).</summary>
     public JsonObject ToJson() => new()
     {
-        ["textFont"] = TextFont, ["valueColor"] = ValueColor, ["percentColor"] = PercentColor, ["percentSize"] = PercentSize, ["brackets"] = Brackets,
+        ["sectionGap"] = SectionGap, ["textFont"] = TextFont, ["valueColor"] = ValueColor, ["percentColor"] = PercentColor, ["percentSize"] = PercentSize, ["brackets"] = Brackets,
         ["textOutline"] = TextOutline, ["textShadow"] = TextShadow, ["textGlow"] = TextGlow,
         ["preset"] = Preset, ["frame"] = Frame, ["outline"] = Outline, ["gradient"] = Gradient, ["labelPos"] = LabelPos, ["valuePos"] = ValuePos, ["percentPos"] = PercentPos,
         ["labelSize"] = LabelSize, ["valueSize"] = ValueSize, ["barHeight"] = BarHeight, ["gap"] = Gap, ["stripes"] = Stripes, ["rowPad"] = RowPad, ["colPad"] = ColPad,
