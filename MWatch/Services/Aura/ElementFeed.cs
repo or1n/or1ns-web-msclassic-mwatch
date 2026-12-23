@@ -20,7 +20,7 @@ public sealed class ElementFeed(ElementEngine engine)
     public void OnState(PageState s)
     {
         var list = s.Buffs ?? [];
-        Buffs = [.. list];
+        Buffs = [.. list]; ReceivedAt = Environment.TickCount64;
         lock (engine.Gate)
         {
             var r = engine.R; int n = Math.Min(list.Count, Readings.MaxBuffs);
@@ -28,7 +28,7 @@ public sealed class ElementFeed(ElementEngine engine)
             {
                 var b = list[k]; bool on = b.Cls == "on";
                 if (k < r.BuffCount && r.BuffId[k] == b.I && r.BuffOn[k] && !on) LastLost = b.I;
-                r.BuffId[k] = b.I; r.BuffOn[k] = on; r.BuffRem[k] = on ? SecsLeft(b.Status) : double.NaN;
+                r.BuffId[k] = b.I; r.BuffOn[k] = on; r.BuffRem[k] = on ? SecsLeft(b, 0) : double.NaN;
             }
             r.BuffCount = n; r.HasBuffs = s.Sharing && s.Buffs is not null;
             engine.Touch();
@@ -36,6 +36,10 @@ public sealed class ElementFeed(ElementEngine engine)
     }
 
     /// <summary>"~12 s" gives 12, "~3 min" gives 180, anything else NaN. No allocation.</summary>
+    /// <summary>When the page's last buff list arrived (Environment.TickCount64).</summary>
+    public long ReceivedAt;
+    /// <summary>Seconds left: the page's own number counted down since it arrived; its status words when it sends none.</summary>
+    public static double SecsLeft(BuffInfo b, double sinceMs) => b.Left is { } l ? Math.Max(0, l - sinceMs / 1000) : SecsLeft(b.Status);
     public static double SecsLeft(string? status)
     {
         if (string.IsNullOrEmpty(status)) return double.NaN;
