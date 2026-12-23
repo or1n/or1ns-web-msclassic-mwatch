@@ -52,6 +52,8 @@ public static class VitalsSkins
         return o;
     }
 
+    /// <summary>The same ops with square corners when the look asks for them (web cornered).</summary>
+    public static List<Op> Cornered(List<Op> ops, string corners) => corners == "square" ? [.. ops.Select(o => o with { R = 0 })] : ops;
     /// <summary>The frame behind one section (web plateOps).</summary>
     public static List<Op> PlateFor(string gradient, double x, double y, double w, double h, double k)
     {

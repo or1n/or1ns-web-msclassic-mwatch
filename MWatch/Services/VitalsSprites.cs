@@ -63,6 +63,21 @@ internal static class GaugeSprites
         if (!_labels.TryGetValue(kind, out var b)) return; int h = (int)Math.Round(b.Height * sf), w = (int)Math.Round(b.Width * sf);
         SharpScale.Draw(g, b, new RectangleF(rc.X + (int)Math.Round(5 * sf), rc.Y + (rc.Height - h) / 2f, w, h), new Rectangle(0, 0, b.Width, b.Height));
     }
+    /// <summary>Columns where the word pictures are cut between their letters (web LABEL_CUTS).</summary>
+    private static int[] Cuts(string kind) => kind == "exp" ? [8, 16] : kind == "mp" ? [11] : [9];
+    public static double LabelSpacing(string kind, double track) => Cuts(kind).Length * track;
+    /// <summary>The word at (x, y), scale k, its letters track picture pixels further apart; neighbouring slices share the edge column.</summary>
+    public static void DrawLabelSpaced(Graphics g, string kind, float x, float y, float k, double track, Color? ink = null)
+    {
+        if (track == 0) { DrawLabelAt(g, kind, x, y, k, ink); return; }
+        if (!_labels.TryGetValue(kind, out var b)) return; if (ink is { } c) b = Inked(kind, b, c);
+        var cuts = Cuts(kind);
+        for (int i = 0; i <= cuts.Length; i++)
+        {
+            int from = i == 0 ? 0 : cuts[i - 1], to = i < cuts.Length ? cuts[i] + 1 : b.Width;
+            SharpScale.Draw(g, b, new RectangleF((float)(x + (from + i * track) * k), y, (to - from) * k, b.Height * k), new Rectangle(from, 0, to - from, b.Height));
+        }
+    }
     private static readonly Dictionary<(string, int), Bitmap> InkedLabels = new();
     /// <summary>The word picture with only its letter pixels, in one colour (cached): the white letters are unreadable on the white background.</summary>
     private static Bitmap Inked(string kind, Bitmap src, Color c)
@@ -155,9 +170,10 @@ internal static class GameFonts
     }
 
     /// <summary>Width and height of the text in pixels at the scale.</summary>
-    public static Size Measure(string text, string font, double scale)
+    public static Size Measure(string text, string font, double scale, double track = 0)
     {
-        if (_fonts is null || !_fonts.TryGetValue(font, out var f)) return Size.Empty; int w = 0; foreach (var c in text) if (f.Glyphs.TryGetValue(c.ToString(), out var g)) w += g.W;
+        if (_fonts is null || !_fonts.TryGetValue(font, out var f)) return Size.Empty; double w = 0; int n = 0; foreach (var c in text) if (f.Glyphs.TryGetValue(c.ToString(), out var g)) { w += g.W; n++; }
+        if (n > 1) w += (n - 1) * track;
         return new Size((int)Math.Round(w * scale), (int)Math.Round(f.Height * scale));
     }
     private static readonly Dictionary<(string, int), Bitmap> Tints = new();
@@ -172,7 +188,7 @@ internal static class GameFonts
             gg.DrawImage(atlas, new Rectangle(0, 0, atlas.Width, atlas.Height), 0, 0, atlas.Width, atlas.Height, GraphicsUnit.Pixel, ia); Tints[(font, c.ToArgb())] = t; return t;
         }
     }
-    public static void Draw(Graphics g, string text, string font, double x, double y, double scale, Color? tint = null)
+    public static void Draw(Graphics g, string text, string font, double x, double y, double scale, Color? tint = null, double track = 0)
     {
         if (_fonts is null || !_fonts.TryGetValue(font, out var f)) return; var atlas = tint is { } tc ? Tinted(font, f.Atlas, tc) : f.Atlas;
         double pen = x;
@@ -181,7 +197,7 @@ internal static class GameFonts
             if (!f.Glyphs.TryGetValue(c.ToString(), out var gl)) continue;
             // SharpScale snaps each glyph to device pixels, so digits never blur into each other
             SharpScale.Draw(g, atlas, new RectangleF((float)pen, (float)(y + gl.Oy * scale), (float)(gl.W * scale), (float)(gl.H * scale)), new Rectangle(gl.AtlasX, 0, gl.W, gl.H));
-            pen += gl.W * scale;
+            pen += (gl.W + track) * scale;
         }
     }
 }

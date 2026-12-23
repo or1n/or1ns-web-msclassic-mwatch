@@ -29,7 +29,9 @@ internal static class PanelTests
         uint[] w = [.. PanelRules.WhiteStops, PanelRules.WhiteRim, PanelRules.WhiteOutline, PanelRules.WhiteRowLine, PanelRules.Ink, PanelRules.InkValue, PanelRules.WhiteShadow];
         check(w.All(c => c >> 24 == 0xFF) && PanelRules.WhiteStops[0] == 0xFFD8E0E4 && PanelRules.WhiteStops[^1] == 0xFFDEE6EC, "white colours are solid");
         check(PanelRules.IsLetterPixel(255, 255, 255) && PanelRules.IsLetterPixel(140, 140, 140) && !PanelRules.IsLetterPixel(139, 139, 139), "letter pixel threshold 140");
-        var bz = PanelRules.Buffs(VitalsLook.Game, 1, 3);
+        var bz = PanelRules.Buffs(VitalsLook.Game with { BuffPadX = 0, BuffPadY = 0 }, 1, 3);
+        var boxed = PanelRules.Buffs(VitalsLook.Game, 1, 3);
+        check(Math.Abs(boxed.W - (bz.W + 18)) < 1e-9 && Math.Abs(boxed.H - (bz.H + 6)) < 1e-9 && PanelLayouts.BuffsRow(3, boxed.W, boxed.S, boxed.Gap, boxed.Pad, boxed.BoxX, boxed.BoxY).Slots[0].X == boxed.Pad + 3, "each buff has its own padded box");
         check(Math.Abs(bz.S - 43.2) < 1e-9 && bz is { Gap: 5, Pad: 5 } && Math.Abs(bz.W - 149.6) < 1e-9 && Math.Abs(bz.H - 53.2) < 1e-9, "buffs row size from the look");
         check(PanelRules.Buffs(VitalsLook.Game, 0.1, 1).S == 8, "buff icon never under 8 px");
         var above = PanelRules.GluedBuffs(bz, 100, 700, 376, 120, true, 1920, 1080); var below = PanelRules.GluedBuffs(bz, 100, 700, 376, 120, false, 1920, 1080);

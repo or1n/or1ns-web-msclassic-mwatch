@@ -18,11 +18,11 @@ public static class PanelLayouts
 
     public sealed record RowLayout(double W, double H, double Pad, double Gap, int Per, (double X, double Y)[] Slots);
     /// <summary>Buff slots of size s in a panel of width w, wrapping; gap between slots and margin pad (both s/8 when not given) are inside the box.</summary>
-    public static RowLayout BuffsRow(int n, double w, double s, double? gap = null, double? pad = null)
+    public static RowLayout BuffsRow(int n, double w, double s, double? gap = null, double? pad = null, double boxX = 0, double boxY = 0)
     {
         double g = gap ?? Math.Max(1, Math.Floor(s / 8 + 0.5)), p = pad ?? g;
-        int per = Math.Max(1, (int)Math.Floor((w - 2 * p + g) / (s + g) + 1e-6)), c = Math.Max(0, n), rows = Math.Max(1, (int)Math.Ceiling(c / (double)per));
-        return new RowLayout(w, rows * s + (rows - 1) * g + 2 * p, p, g, per, Enumerable.Range(0, c).Select(i => (p + i % per * (s + g), p + i / per * (s + g))).ToArray());
+        double cw = s + 2 * boxX, ch = s + 2 * boxY; int per = Math.Max(1, (int)Math.Floor((w - 2 * p + g) / (cw + g) + 1e-6)), c = Math.Max(0, n), rows = Math.Max(1, (int)Math.Ceiling(c / (double)per));
+        return new RowLayout(w, rows * ch + (rows - 1) * g + 2 * p, p, g, per, Enumerable.Range(0, c).Select(i => (p + i % per * (cw + g) + boxX, p + i / per * (ch + g) + boxY)).ToArray());
     }
 
     public sealed record Mark(uint Argb, double X, double Y, double W, double H);
