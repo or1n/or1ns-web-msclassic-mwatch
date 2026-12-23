@@ -1,0 +1,11 @@
+# one grouped pull request a month for each kind of package; security fixes come on their own, at once
+version: 2
+updates:
+  - package-ecosystem: "nuget"
+    directory: "/MWatch"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 3
+    groups:
+      all:
+        patterns: ["*"]
