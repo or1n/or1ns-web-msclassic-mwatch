@@ -1,0 +1,54 @@
+# MWatch
+
+**The Windows companion of [Maple Watch](https://github.com/or1n/or1ns-web-msclassic-maple-watch): it draws your alerts and panel over MapleStory and plays the sounds.**
+
+Maple Watch (the web page) does the watching. MWatch adds what a browser cannot do: a see-through window over the game, sounds while the browser is in the background, hotkeys and the tray.
+
+![The panel as MWatch draws it](docs/panel.png)
+
+## What it does
+
+- **Overlay:** the alerts and the Vitals panel you design on the Maple Watch page, in the same backgrounds, bar styles, spacing and buff row. Changes show at once.
+- **Sounds:** buff tones, spoken lines and HP, MP and EXP chimes, while MWatch is running.
+- **Status and buffs:** hub, page and game window, the tracked buffs and their countdowns.
+- **Hotkeys and tray:** reset or pause the session, start a recording, close to tray, start with Windows.
+
+The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to be running.
+
+## How it stays safe
+
+- The screen is captured by the web page from the window you choose to share (Windows screen capture, with your consent).
+- MWatch never opens, reads or writes the game process, never hooks it and never sends clicks. The only input it can send is the opt-in key sender below.
+- The start key comes from **Raw Input**: Windows gives MWatch a copy of your own key presses. The game receives them unchanged.
+- Alerts are drawn in MWatch's own see-through, click-through window that never takes focus.
+- It talks only to the local hub on 127.0.0.1:8770.
+
+## Key sender (off by default)
+
+A Maple Watch rule can ask for a key press (for example a potion at low HP). MWatch sends it with Win32 `SendInput` using scan codes (`KEYEVENTF_SCANCODE`), and only when all of this holds:
+
+- the **Key sender** switch in the settings (gear icon, top right) is on (it is off at start and after the panic key),
+- the rule's id is on the **allowed rule ids** list you typed in MWatch (the log shows the id of a refused rule so you can copy it),
+- the MapleStory window is the window in front,
+- the limits allow it: 1 s per rule and 20 presses a minute (the hub applies the same limits before it forwards a request),
+- the key is a plain game key (letters, digits, F1-F12, Ctrl, Shift, Alt, Space, arrows, Ins/Del/Home/End/PgUp/PgDn).
+
+Every request, sent or refused, is written to the visible log in the settings (gear icon, top right; the main window keeps the tabs Buffs, Vitals and Sessions). **Ctrl+Shift+Pause** switches the sender off at once.
+
+Be honest about what this is: software-injected input is visible to the game (Windows marks it as injected) and may be filtered or treated as a rule violation. Hardware-level simulation (a USB HID device) is out of scope. Use it only where the game's rules allow it, at your own risk.
+
+## Build and install
+
+Needs Windows 10 or 11 and the .NET 10 SDK.
+
+```powershell
+.\MWatch\publish.ps1
+```
+
+It installs to `%LOCALAPPDATA%\Programs\MWatch` with a Start menu shortcut and starts it.
+
+## How it is built
+
+C# on .NET 10 with WinUI 3, unpackaged and self-contained. `MWatch/Services/Aura/Core` holds the pure overlay logic, ported from the web app and checked against the same vectors (`dotnet run --project MWatch.Tests`, from a checkout of the [suite](https://github.com/or1n/or1ns-web-apps)); `MWatch/Services/Aura` draws it.
+
+Game pictures and names belong to Nexon. This is a fan project and is not affiliated with or endorsed by Nexon.
