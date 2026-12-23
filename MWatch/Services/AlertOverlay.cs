@@ -266,17 +266,35 @@ internal static class Icons
         lock (Cache) if (Cache.TryGetValue(src, out var hit)) return hit;
         known = false; return null;
     }
-    /// <summary>Downloads pictures ahead of time (each buff's icon when the Maple Watch page changes), so alerts never wait.</summary>
-    /// <summary>Every skill picture the hub knows goes into MWatch's own icon folder (each only once).</summary>
-    public static async Task WarmAllSkillsAsync()
+    /// <summary>
+    /// Every buff and skill picture of the hub's game extract goes into MWatch's own icon folder (each only once): skill icons, item
+    /// icons (with and without the shadow), the slot, the shade steps and the digit pictures, so nothing is missing when a buff starts.
+    /// </summary>
+    public static async Task WarmGamePicturesAsync()
     {
         try
         {
-            using var doc = System.Text.Json.JsonDocument.Parse(await Http.GetStringAsync(HubClient.Origin + "/data/reference/skills-catalog.json"));
-            foreach (var sk in doc.RootElement.GetProperty("skills").EnumerateArray())
-                if (sk.TryGetProperty("icon_url", out var u) && u.GetString() is { Length: > 0 } url) Get(HubClient.Origin + "/api/icon?src=" + Uri.EscapeDataString(url));
+            using var doc = System.Text.Json.JsonDocument.Parse(await Http.GetStringAsync(HubClient.Origin + "/api/buffs/catalog").ConfigureAwait(false));
+            var all = GamePictures(doc.RootElement);
+            await Task.Run(() => { foreach (var p in all) Get(p); }).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException) { }
+    }
+    /// <summary>The picture paths named by the buff catalog, plus the digits drawn on buffs.</summary>
+    internal static List<string> GamePictures(System.Text.Json.JsonElement catalog)
+    {
+        var all = new List<string>(); var assets = catalog.GetProperty("assets");
+        void Add(System.Text.Json.JsonElement e) { if (e.ValueKind == System.Text.Json.JsonValueKind.String && e.GetString() is { Length: > 0 } p) all.Add(p); }
+        Add(assets.GetProperty("plate")); foreach (var shade in assets.GetProperty("shades").EnumerateArray()) Add(shade);
+        foreach (var kind in new[] { "skills", "items" })
+            foreach (var entry in catalog.GetProperty(kind).EnumerateArray())
+            {
+                if (entry.TryGetProperty("icon", out var icon)) Add(icon);
+                if (kind == "items" && entry.TryGetProperty("id", out var id)) all.Add($"/data/sprites/items/iconRaw/{id.GetInt64()}.png");
+            }
+        for (int d = 0; d < 10; d++) all.Add($"/data/sprites/ui/Basic/ItemNo/{d}.png");
+        all.Add("/data/sprites/hud/fonts/cooldown-large.png");
+        return all;
     }
     public static void Warm(IEnumerable<string?> srcs) { foreach (var s in srcs) if (!string.IsNullOrEmpty(s)) _ = Task.Run(() => Get(s)); }
     public static System.Drawing.Image? Get(string? src)

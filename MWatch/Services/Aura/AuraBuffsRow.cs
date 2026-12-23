@@ -27,6 +27,30 @@ internal static class AuraBuffsRow
         SharpScale.Draw(g, bmp, q);
     }
 
+    /// <summary>The game draws a buff slot (with its picture and shade) slightly see-through; the numbers are solid (web SLOT_ALPHA).</summary>
+    private const float SlotAlpha = 0.83f;
+    /// <summary>An item at its own size, centred on whole game pixels; a skill icon fills the slot (web itemRect).</summary>
+    private static void Picture(Graphics g, Image im, bool item, RectangleF q, float u)
+    {
+        if (item && im.Width <= 32 && im.Height <= 32) SharpScale.Draw(g, im, new RectangleF(q.X + (32 - im.Width) / 2 * u, q.Y + (32 - im.Height) / 2 * u, im.Width * u, im.Height * u));
+        else SharpScale.Draw(g, im, q);
+    }
+    /// <summary>Slot, picture and shade as one 32 px picture at the slot's opacity.</summary>
+    private static Bitmap SlotPicture(Image? im, bool item, int? shade)
+    {
+        var bmp = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor; g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            var all = new Rectangle(0, 0, 32, 32);
+            if (BuffSlot.Image is { } slot) g.DrawImage(slot, all);
+            if (im is not null) g.DrawImage(im, item && im.Width <= 32 && im.Height <= 32 ? new Rectangle((32 - im.Width) / 2, (32 - im.Height) / 2, im.Width, im.Height) : all);
+            if (shade is { } k && Pic($"/data/sprites/ui/SkillIcon/CoolTime/{k}.png") is { } grey) g.DrawImage(grey, all);
+        }
+        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { var c = bmp.GetPixel(x, y); if (c.A > 0) bmp.SetPixel(x, y, Color.FromArgb((int)(c.A * SlotAlpha), c)); }
+        return bmp;
+    }
+
     /// <summary>The buffs row of a panel at (x, y): size, spacing and padding from <paramref name="r"/>, buff slot and background from the look.</summary>
     public static void Draw(Graphics g, float x, float y, IReadOnlyList<(Image? Img, double Left, bool Item, int Duration)> buffs, PanelRules.BuffSize r, VitalsLook look)
     {
@@ -37,14 +61,12 @@ internal static class AuraBuffsRow
         {
             var q = new RectangleF(x + (float)L.Slots[i].X, y + (float)L.Slots[i].Y, s, s);
             if (look.BoxBuffs) PanelSkin.Ops(g, VitalsSkins.Cornered(VitalsSkins.PlateFor(look.Gradient, q.X - r.BoxX, q.Y - r.BoxY, s + 2 * r.BoxX, s + 2 * r.BoxY, r.Unit), look.Corners));   // the background's section frame, one per buff
-            if (look.BuffStyle == "plate" && BuffSlot.Image is { } slot) SharpScale.Draw(g, slot, q);
-            if (buffs[i].Img is { } im)
+            var shade = PanelLayouts.ShadeIndex(buffs[i].Left, buffs[i].Duration);
+            if (look.BuffStyle == "plate")
             {
-                // an item at its own size, centred on whole game pixels, as the game draws it (web itemRect)
-                if (buffs[i].Item && im.Width <= 32 && im.Height <= 32) SharpScale.Draw(g, im, new RectangleF(q.X + (32 - im.Width) / 2 * u, q.Y + (32 - im.Height) / 2 * u, im.Width * u, im.Height * u));
-                else SharpScale.Draw(g, im, q);
+                using var slotPicture = SlotPicture(buffs[i].Img, buffs[i].Item, shade); SharpScale.Draw(g, slotPicture, q);
             }
-            if (look.BuffStyle == "plate" && PanelLayouts.ShadeIndex(buffs[i].Left, buffs[i].Duration) is { } shade && Pic($"/data/sprites/ui/SkillIcon/CoolTime/{shade}.png") is { } grey) SharpScale.Draw(g, grey, q);
+            else if (buffs[i].Img is { } im) Picture(g, im, buffs[i].Item, q, u);
             if (PanelLayouts.TimeShown(buffs[i].Left) is not { } t) continue;
             if (t.Seconds) Seconds(g, t.Value, q);
             else if (Pic($"/data/sprites/ui/Basic/ItemNo/{t.Value}.png") is { } no) SharpScale.Draw(g, no, new RectangleF(q.X + u, q.Y + s - (no.Height + 1) * u, no.Width * u, no.Height * u));

@@ -146,7 +146,7 @@ public sealed partial class MainViewModel : ObservableObject
         // pause / resume toggle (edge-triggered)
         panic.Tick += (_, _) => { bool d = Hotkeys.Of(Hot.Pause, Hotkeys.DefPause).IsDown(); if (d && !_pauseKeyDown) _ = _sessions.TogglePauseAsync(); _pauseKeyDown = d; };
 
-        hub.Connected += on => _ui.TryEnqueue(() => { HubOk = on; HubText = on ? "Connected · " + HubClient.Base.Authority : "Not running: start the MSClassic tray"; if (on) { _ = LoadDesignAsync(); _ = LoadHpMpAsync(); _ = LoadHotkeysAsync(); _ = Task.Run(Services.Icons.WarmAllSkillsAsync); } });
+        hub.Connected += on => _ui.TryEnqueue(() => { HubOk = on; HubText = on ? "Connected · " + HubClient.Base.Authority : "Not running: start the MSClassic tray"; if (on) { _ = Icons.WarmGamePicturesAsync(); _ = LoadDesignAsync(); _ = LoadHpMpAsync(); _ = LoadHotkeysAsync(); } });
         hub.State += s => _ui.TryEnqueue(() => Apply(s));
         hub.Arm += a => _ui.TryEnqueue(() => ApplyArm(a));
         hub.Design += d => _overlay.SetDesign(d);
@@ -191,7 +191,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (!s.Sharing) SetupMessage = "The Maple Watch page is open. Press \"Share the MapleStory window\" there.";
         Count = s.Count ?? "";
 
-        if (s.Buffs is { } bl) Services.Icons.Warm(bl.Select(b => string.IsNullOrEmpty(b.Icon) || b.Icon.StartsWith("data:") ? b.Icon : Services.HubClient.Origin + "/api/icon?src=" + Uri.EscapeDataString(b.Icon)));
+        if (s.Buffs is { } bl) Services.Icons.Warm(bl.Select(b => string.IsNullOrEmpty(b.Icon) || b.Icon.StartsWith("data:") || b.Icon.StartsWith('/') ? b.Icon : Services.HubClient.Origin + "/api/icon?src=" + Uri.EscapeDataString(b.Icon)));
         _key = s.Cfg?.Key ?? "";
         _overlay.Key = _key switch { "" => "your key", " " => "Space", _ => _key };
         _recSecs = s.Cfg?.Secs ?? 0;
