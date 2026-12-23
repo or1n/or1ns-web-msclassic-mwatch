@@ -159,6 +159,17 @@ Check(StyleOf("") == "game" && StyleOf(",\"style\":\"maple\"") == "maple" && Sty
         var ex = c.GetProperty("expect").EnumerateArray().Select(e => e.EnumerateArray().Select(n => n.GetDouble()).ToArray()).ToArray();
         Check(ops.Count == ex.Length && ops.Zip(ex).All(p => p.First.Argb == (uint)p.Second[0] && Near(p.First.X, p.Second[1]) && Near(p.First.Y, p.Second[2]) && Near(p.First.W, p.Second[3]) && Near(p.First.H, p.Second[4]) && Near(p.First.R, p.Second[5])), "skin deco " + skin);
     }
+    bool Same(List<VitalsSkins.Op> ops, JsonElement expect)
+    {
+        var ex = expect.EnumerateArray().Select(e => e.EnumerateArray().Select(n => n.GetDouble()).ToArray()).ToArray();
+        return ops.Count == ex.Length && ops.Zip(ex).All(p => p.First.Argb == (uint)p.Second[0] && Near(p.First.X, p.Second[1]) && Near(p.First.Y, p.Second[2]) && Near(p.First.W, p.Second[3]) && Near(p.First.H, p.Second[4]) && Near(p.First.R, p.Second[5]));
+    }
+    foreach (var c in sv.RootElement.GetProperty("plates").EnumerateArray())
+    {
+        var r = c.GetProperty("rect"); Check(Same(VitalsSkins.PlateFor(c.GetProperty("skin").GetString()!, Dbl(r, "x"), Dbl(r, "y"), Dbl(r, "w"), Dbl(r, "h"), Dbl(c, "k")), c.GetProperty("expect")), "skin plate " + c.GetProperty("skin").GetString());
+    }
+    foreach (var c in sv.RootElement.GetProperty("spines").EnumerateArray())
+        Check(Same(VitalsSkins.SpineFor(c.GetProperty("skin").GetString()!, [.. c.GetProperty("cells").EnumerateArray().Select(q => (Dbl(q, "x"), Dbl(q, "y"), Dbl(q, "w"), Dbl(q, "h")))], Dbl(c, "k")), c.GetProperty("expect")), "skin spine");
     foreach (var p in sv.RootElement.GetProperty("skins").EnumerateObject())
     {
         var k = VitalsSkins.Of(p.Name); var e = p.Value;

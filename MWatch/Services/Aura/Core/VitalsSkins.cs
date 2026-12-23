@@ -4,7 +4,8 @@ namespace MWatch.Aura;
 public static class VitalsSkins
 {
     /// <summary>Stops top to bottom; Rim null = the grey gradient rim of the game's status bar; Light = needs dark ink.</summary>
-    public sealed record Skin(uint[] Stops, uint? Rim, uint Outline, bool Light, string Pattern = "", uint Ink = 0, uint TopStrip = 0, uint Foot = 0);
+    public sealed record Plate(uint Edge, uint Fill, uint Hi, uint Lo, double R);
+    public sealed record Skin(uint[] Stops, uint? Rim, uint Outline, bool Light, string Pattern = "", uint Ink = 0, uint TopStrip = 0, uint Foot = 0, Plate? Plate = null, uint LabelBox = 0, uint Spine = 0);
 
     public static readonly Dictionary<string, Skin> All = new()
     {
@@ -18,20 +19,20 @@ public static class VitalsSkins
         ["lime"] = new([0xFF6F9620, 0xFF557812, 0xFF3F5A0B], 0xFFE3F58A, 0xFF263805, false),
         ["rose"] = new([0xFFB84E76, 0xFF93365A, 0xFF6C2441], 0xFFFFC9DA, 0xFF3A0F20, false),
         ["dusk"] = new([0xFF2A1830, 0xFF170D1C, 0xFF0A0610], 0xFFB478D0, 0xFF000000, false),
-        ["inventory"] = new([0xFFF7F8FA, 0xFFEEF0F3, 0xFFE6E9EE], 0xFFFFFFFF, 0xFF5B7799, true, "slots", Ink: 0xFFDEDBD1, Foot: 0xFF9DB0C8),
-        ["equip"] = new([0xFFFBFCFE, 0xFFF0F3F8, 0xFFE6EBF2], 0xFFFFFFFF, 0xFF5B7799, true, "grid", Ink: 0xFFD3E0EE, TopStrip: 0xFFB0282E, Foot: 0xFF9DB0C8),
-        ["stats"] = new([0xFFFFFFFF, 0xFFF7F7F4, 0xFFEEEEE8], 0xFFFFFFFF, 0xFF5B7799, true, "rows", Ink: 0xFFE4E2D8, Foot: 0xFF9DB0C8),
-        ["options"] = new([0xFFFBFBFC, 0xFFF1F2F4, 0xFFE7E9EE], 0xFFFFFFFF, 0xFF6B7F9E, true, TopStrip: 0xFFCC4F84, Foot: 0xFF9DB0C8),
-        ["keyboard"] = new([0xFF1C1C1E, 0xFF121214, 0xFF0A0A0B], 0xFF8A8A8A, 0xFF000000, false, "keys", Ink: 0xFF2C2C30),
+        ["inventory"] = new([0xFFF7F8FA, 0xFFEEF0F3, 0xFFE6E9EE], 0xFFFFFFFF, 0xFF5B7799, true, Foot: 0xFF9DB0C8, Plate: new(0xFFC9C5B8, 0xFFE4E1D8, 0xFFD2CEC2, 0xFFF4F2EC, 3)),
+        ["equip"] = new([0xFFFBFCFE, 0xFFF0F3F8, 0xFFE6EBF2], 0xFFFFFFFF, 0xFF5B7799, true, TopStrip: 0xFFB0282E, Foot: 0xFF9DB0C8, Plate: new(0xFFA9C0DA, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFD3E0EE, 3)),
+        ["stats"] = new([0xFFFFFFFF, 0xFFF7F7F4, 0xFFEEEEE8], 0xFFFFFFFF, 0xFF5B7799, true, Foot: 0xFF9DB0C8, Plate: new(0xFFD3D0C4, 0xFFE4E2D8, 0xFFEEECE4, 0xFFD3D0C4, 2), LabelBox: 0xFF4F7FB5),
+        ["options"] = new([0xFFFBFBFC, 0xFFF1F2F4, 0xFFE7E9EE], 0xFFFFFFFF, 0xFF6B7F9E, true, TopStrip: 0xFFCC4F84, Foot: 0xFF9DB0C8, Plate: new(0xFFD6D3C8, 0xFFE6E4DA, 0xFFF0EEE6, 0xFFD6D3C8, 2), LabelBox: 0xFFCC4F84),
+        ["keyboard"] = new([0xFF1C1C1E, 0xFF121214, 0xFF0A0A0B], 0xFF8A8A8A, 0xFF000000, false, Plate: new(0xFF000000, 0xFF3A3A40, 0xFF62626A, 0xFF202024, 4)),
         ["shop"] = new([0xFF1F4680, 0xFF1A3A6B, 0xFF132C54], 0xFFCFD8E8, 0xFF0A1730, false, TopStrip: 0xFFE0B53C, Foot: 0xFFE0B53C),
         ["notice"] = new([0xFF4F93C4, 0xFF3F82B4, 0xFF346F9C], 0xFFFFFFFF, 0xFF23516F, false, Foot: 0xFFD8DDE2),
         ["special"] = new([0xFF9B76D2, 0xFF8A64C4, 0xFF7450AC], 0xFFD9CCF2, 0xFF3F2A68, false),
-        ["beauty"] = new([0xFFF7E3CC, 0xFFF3DCC4, 0xFFECD0B4], 0xFFFFF1E2, 0xFFC9763A, true, "slots", Ink: 0xFFEAD0B4),
+        ["beauty"] = new([0xFFF7E3CC, 0xFFF3DCC4, 0xFFECD0B4], 0xFFFFF1E2, 0xFFC9763A, true, Plate: new(0xFFD9A877, 0xFFF9EAD9, 0xFFFFFFFF, 0xFFE8CBAC, 4)),
         ["scroll"] = new([0xFFF6DFA8, 0xFFEDC983, 0xFFE0B25F], 0xFFA86A25, 0xFF5A3312, true, "studs", Ink: 0xFF1B3FA8),
-        ["book"] = new([0xFFFDF8E8, 0xFFF7EFD8, 0xFFECDFBD], 0xFFC79A4A, 0xFF5A3312, true, "spine", Ink: 0xFFD8C599),
+        ["book"] = new([0xFFFDF8E8, 0xFFF7EFD8, 0xFFECDFBD], 0xFFC79A4A, 0xFF5A3312, true, Plate: new(0xFFE2D2A4, 0xFFFFFDF2, 0xFFFFFDF2, 0xFFE6D5A8, 1), Spine: 0xFFC2A86A),
         ["sticky"] = new([0xFFFFF3A8, 0xFFFFE98A, 0xFFF7DA62], 0xFFC98A1E, 0xFF6E4A0C, true),
         ["tooltip"] = new([0xFFE2E2E4, 0xFFD3D3D6, 0xFFC6C6CA], 0xFFFFFFFF, 0xFF77777D, true),
-        ["wooden"] = new([0xFFC98A45, 0xFFA86A2E, 0xFF874F1C], 0xFFF0C27E, 0xFF3D2008, false, "planks", Ink: 0xFF7A4517),
+        ["wooden"] = new([0xFFC98A45, 0xFFA86A2E, 0xFF874F1C], 0xFFF0C27E, 0xFF3D2008, false, Plate: new(0xFF3D2008, 0xFF9A5E28, 0xFFD99A55, 0xFF6E3E12, 2)),
     };
     /// <summary>The skin of a background choice; "off" and unknown values use the dark panel.</summary>
     public static Skin Of(string gradient) => All.GetValueOrDefault(gradient) ?? All["panel"];
@@ -45,16 +46,33 @@ public static class VitalsSkins
         var o = new List<Op>(); if (gradient == "off" || !All.TryGetValue(gradient, out var skin)) return o;
         double x0 = rx + 2 * k, y0 = ry + 2 * k, x1 = rx + rw - 2 * k, y1 = ry + rh - 2 * k;
         void Add(uint c, double x, double y, double w, double h, double r = 0) { double cw = Math.Min(w, x1 - x), ch = Math.Min(h, y1 - y); if (cw > 0 && ch > 0) o.Add(new Op(c, x, y, cw, ch, r)); }
-        uint ink = skin.Ink; int n = 0;
-        if (skin.Pattern == "slots") for (double y = y0 + k; y < y1; y += 17 * k) for (double x = x0 + k; x < x1; x += 17 * k) Add(ink, x, y, 15 * k, 15 * k, 2 * k);
-        else if (skin.Pattern == "keys") for (double y = y0 + k; y < y1; y += 14 * k, n++) for (double x = x0 + k + n % 2 * 6 * k; x < x1; x += 14 * k) Add(ink, x, y, 12 * k, 12 * k, 2 * k);
-        else if (skin.Pattern == "grid") { for (double x = x0 + 16 * k; x < x1; x += 16 * k) Add(ink, x, y0, k, y1 - y0); for (double y = y0 + 16 * k; y < y1; y += 16 * k) Add(ink, x0, y, x1 - x0, k); }
-        else if (skin.Pattern == "rows") for (double y = y0 + 9 * k; y < y1; y += 18 * k) Add(ink, x0, y, x1 - x0, 9 * k);
-        else if (skin.Pattern == "planks") for (double y = y0 + 11 * k; y < y1; y += 12 * k, n++) { Add(ink, x0, y, x1 - x0, k); for (double x = x0 + (n % 2 * 40 + 30) * k; x < x1; x += 80 * k) Add(ink, x, y - 11 * k, k, 11 * k); }
-        else if (skin.Pattern == "studs") foreach (var x in new[] { x0 + k, x1 - 5 * k }) foreach (var y in new[] { y0 + k, y1 - 5 * k }) Add(ink, x, y, 4 * k, 4 * k, 2 * k);
-        else if (skin.Pattern == "spine") { double mid = Math.Floor((x0 + x1) / 2 + 0.5); Add((ink & 0x00FFFFFF) | 0x60000000, mid - 4 * k, y0, 8 * k, y1 - y0); Add(ink, mid - k, y0, 2 * k, y1 - y0); }
+        if (skin.Pattern == "studs") foreach (var x in new[] { x0 + k, x1 - 5 * k }) foreach (var y in new[] { y0 + k, y1 - 5 * k }) Add(skin.Ink, x, y, 4 * k, 4 * k, 2 * k);
         if (skin.TopStrip != 0) Add(skin.TopStrip, x0, y0, x1 - x0, 2 * k);
         if (skin.Foot != 0) Add(skin.Foot, x0, y1 - 3 * k, x1 - x0, 3 * k);
+        return o;
+    }
+
+    /// <summary>The frame behind one section (web plateOps).</summary>
+    public static List<Op> PlateFor(string gradient, double x, double y, double w, double h, double k)
+    {
+        var o = new List<Op>(); if (gradient == "off" || !All.TryGetValue(gradient, out var s) || s.Plate is not { } p || !(w > 4 * k && h > 3 * k)) return o;
+        o.Add(new Op(p.Edge, x, y, w, h, p.R * k)); o.Add(new Op(p.Fill, x + k, y + k, w - 2 * k, h - 2 * k, Math.Max(0, p.R - 1) * k));
+        o.Add(new Op(p.Hi, x + 2 * k, y + k, w - 4 * k, k, 0)); o.Add(new Op(p.Lo, x + 2 * k, y + h - 2 * k, w - 4 * k, k, 0));
+        return o;
+    }
+    /// <summary>The box behind a name (web labelOps).</summary>
+    public static List<Op> LabelFor(string gradient, double x, double y, double w, double h, double k) =>
+        gradient != "off" && All.TryGetValue(gradient, out var s) && s.LabelBox != 0 ? [new Op(s.LabelBox, x - 2 * k, y, w + 4 * k, h, 2 * k)] : [];
+    /// <summary>One line in each gap between detail columns (web spineOps).</summary>
+    public static List<Op> SpineFor(string gradient, IReadOnlyList<(double X, double Y, double W, double H)> cells, double k)
+    {
+        var o = new List<Op>(); if (!All.TryGetValue(gradient, out var s) || s.Spine == 0) return o;
+        var cols = cells.Select(c => c.X).Distinct().Order().ToArray();
+        for (int i = 1; i < cols.Length; i++)
+        {
+            var left = cells.Where(c => c.X == cols[i - 1]).ToArray(); double mid = (left[0].X + left[0].W + cols[i]) / 2, y0 = left.Min(c => c.Y), y1 = left.Max(c => c.Y + c.H);
+            o.Add(new Op(s.Spine, mid - k / 2, y0, k, y1 - y0, 0));
+        }
         return o;
     }
 

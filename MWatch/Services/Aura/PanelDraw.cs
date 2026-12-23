@@ -55,7 +55,10 @@ internal sealed record PanelPlan(PanelRules.Panel? Panel, double Left, double To
             if (p.Grid is { } gr)
             {
                 var rows = Rows.OrderBy(r => r.Label == "Map" ? 1 : 0).ToArray();
-                AuraInfo.DrawGrid(g, (float)PanelRules.Pad, (float)p.GridY, gr, rows, d.El.InfoLabels, Look.Gradient != "off", VitalsSkins.Of(Look.Gradient).Light);
+                double gx = PanelRules.Pad, gy = p.GridY; var skin = VitalsSkins.Of(Look.Gradient);
+                foreach (var c in gr.Cells) PanelSkin.Ops(g, VitalsSkins.PlateFor(Look.Gradient, gx + c.X - 1, gy + c.Y + 0.5, c.W + 2, c.H - 1, 1));
+                PanelSkin.Ops(g, VitalsSkins.SpineFor(Look.Gradient, [.. gr.Cells.Where(c => c.W < gr.W).Select(c => (gx + c.X, gy + c.Y, c.W, c.H))], 1));
+                AuraInfo.DrawGrid(g, (float)PanelRules.Pad, (float)p.GridY, gr, rows, d.El.InfoLabels, Look.Gradient != "off", skin.Light, Look.Gradient == "off" ? 0 : skin.LabelBox, Look.Gradient != "off" && skin.Plate is not null);
             }
             g.Restore(saved);
         }
