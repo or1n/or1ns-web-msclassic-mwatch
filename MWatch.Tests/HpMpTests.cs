@@ -26,6 +26,13 @@ internal static class HpMpTests
         }
         check(raised == 1, "a low HP dip raises the element alert once (hysteresis holds it)");
 
+        using (var sd = System.Text.Json.JsonDocument.Parse("""{"elements":[{"kind":"alert","id":"s","trigger":{"source":"hp","when":"below","pct":30},"repeat":{"everyMs":300,"sound":true}}]}"""))
+        {
+            var se = new ElementEngine(); se.SetDoc(ElementDoc.FromJson(sd.RootElement)); int chimes = 0; se.Chime += () => chimes++; long t = 0;
+            foreach (var pct in new[] { 80.0, 20, 20, 20, 20, 80, 80 }) { se.R.HpPct = pct; t += 100; se.Evaluate(t, show); }
+            check(chimes == 2, "a sound alert chimes when it appears, then every repeat time, and stops when it leaves");
+        }
+
         var vm = File.ReadAllText(Path.GetFullPath(Path.Combine(formulasDir, "..", "..", "mwatch", "MWatch", "ViewModels", "MainViewModel.cs")));
         check(vm.Contains("if (!_v3) _vitalAlerts.Push") && vm.Contains("if (_v3) return") && vm.Contains("_vitalAlerts.Reset()"), "the old alert paths are off while elements are on");
     }

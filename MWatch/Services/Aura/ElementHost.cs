@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using MWatch.Services;
 
 namespace MWatch.Aura;
@@ -20,6 +21,7 @@ public sealed class ElementHost : IDisposable
     {
         _settings = settings;
         lock (Overlay.Engine.Gate) Overlay.Engine.SeedOff(settings.AuraOff);
+        Overlay.Engine.Chime += () => MessageBeep(0x30);   // the Windows "exclamation" sound, at the system volume
         hub.State += Overlay.Feed.OnState;
         hub.Vitals += Overlay.Feed.OnVitals;
         hub.SessionPaused += Overlay.Feed.SetSession;
@@ -28,6 +30,8 @@ public sealed class ElementHost : IDisposable
         hub.HpMp += j => Overlay.SetHpMp(j);
         hub.Connected += on => { if (on) { _ = hub.ReloadElementsAsync(true); _ = LoadHpMpAsync(hub); } };
     }
+
+    [DllImport("user32.dll")] private static extern bool MessageBeep(uint type);
 
     private async Task LoadHpMpAsync(HubClient hub) { if (await hub.HpMpConfigAsync().ConfigureAwait(false) is { } j) Overlay.SetHpMp(j); }
 
