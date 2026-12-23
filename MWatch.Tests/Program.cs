@@ -142,6 +142,28 @@ Check(StyleOf("") == "game" && StyleOf(",\"style\":\"maple\"") == "maple" && Sty
     }
     Check(VitalsLook.Normalize(null) == VitalsLook.Game && vc > 0, "vitals look default is the game look");
 }
+{
+    using var sv = JsonDocument.Parse(File.ReadAllText(Path.Combine(tdir, "vitals-skin-vectors.json")));
+    foreach (var c in sv.RootElement.GetProperty("bars").EnumerateArray())
+    {
+        var i = c.GetProperty("input"); var b = i.GetProperty("box"); string style = i.GetProperty("style").GetString()!;
+        var ops = VitalsSkins.Bar(style, Dbl(b, "x"), Dbl(b, "y"), Dbl(b, "w"), Dbl(b, "h"), Dbl(i, "f"), Dbl(i, "s"), i.GetProperty("stat").GetString()!);
+        var ex = c.GetProperty("expect").EnumerateArray().Select(e => e.EnumerateArray().Select(n => n.GetDouble()).ToArray()).ToArray();
+        Check(ops.Count == ex.Length && ops.Zip(ex).All(p => p.First.Argb == (uint)p.Second[0] && Near(p.First.X, p.Second[1]) && Near(p.First.Y, p.Second[2]) && Near(p.First.W, p.Second[3]) && Near(p.First.H, p.Second[4]) && Near(p.First.R, p.Second[5])), "bar style " + style + " " + Dbl(b, "w"));
+    }
+    static uint Rgb(string s) => 0xFF000000 | Convert.ToUInt32(s[1..], 16);
+    foreach (var p in sv.RootElement.GetProperty("skins").EnumerateObject())
+    {
+        var k = VitalsSkins.Of(p.Name); var e = p.Value;
+        Check(k.Light == e.GetProperty("light").GetBoolean() && k.Outline == Rgb(e.GetProperty("outline").GetString()!) && k.Rim == (e.GetProperty("rim").ValueKind == JsonValueKind.Null ? null : Rgb(e.GetProperty("rim").GetString()!))
+            && k.Stops.SequenceEqual(e.GetProperty("stops").EnumerateArray().Select(s => Rgb(s.GetString()!))), "skin " + p.Name);
+    }
+    using var own = JsonDocument.Parse("""{"markColor":"#FF3B30","buffAlign":"right","gradient":"wood"}""");
+    var lk = VitalsLook.Normalize(own.RootElement);
+    Check(lk is { MarkColor: "#ff3b30", BuffAlign: "right", Gradient: "wood" } && PanelLayouts.Stripes(0, 0, 100, 1, 0, "soft", 0xFFFF3B30) is { Count: 9 } m && m[0].Argb == 0xFFFF3B30, "own mark colour, buff alignment");
+    var bz = PanelRules.Buffs(VitalsLook.Game, 1, 3);
+    Check(PanelRules.GluedBuffs(bz, 100, 700, 376, 120, true, 1920, 1080, "left").X == 100 && PanelRules.GluedBuffs(bz, 100, 700, 376, 120, true, 1920, 1080, "right").X == Math.Round(476 - bz.W), "buffs row left and right");
+}
 Check(Triggers.NormMap("Hidden Street Free Market <16>") == "hidden street free market 16", "map normalisation");
 
 Console.WriteLine($"{pass} checks passed, {fail} failed");

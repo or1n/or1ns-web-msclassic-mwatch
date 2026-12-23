@@ -27,19 +27,19 @@ public static class PanelLayouts
 
     public sealed record Mark(uint Argb, double X, double Y, double W, double H);
     /// <summary>The 10 % marks of a gauge at (gx, y), inner width, scale s, filled width, in the look's stripes style (web drawStripes).</summary>
-    public static List<Mark> Stripes(double gx, double y, double inner, double s, double filled, string style)
+    public static List<Mark> Stripes(double gx, double y, double inner, double s, double filled, string style, uint? colour = null)
     {
         var o = new List<Mark>(); if (style == "none") return o;
-        void Add(uint c, double x, double dy, double w, double h) => o.Add(new Mark(c, x, y + dy * s, w * s, h * s));
+        void Add(uint c, double x, double dy, double w, double h) => o.Add(new Mark(colour ?? c, x, y + dy * s, w * s, h * s));
         for (int n = 1; n < 10; n++)
         {
             double sx = gx + s + inner * n / 10;
             if (style == "blocks") { Add(0xFF0E101A, sx - s, 1, 2, 14); continue; }
-            if (sx - gx - s > filled) break;
+            if (colour is null && sx - gx - s > filled) break;   // an own colour marks the whole gauge
             if (style == "line") Add(0x73000000, sx, 1, 1, 14);
             else if (style == "notch") { Add(0x99000000, sx, 1, 1, 4); Add(0x99000000, sx, 11, 1, 4); }
             else if (style == "tick") Add(0x8CFFFFFF, sx, 11, 1, 4);
-            else { Add(0x1F000000, sx, 1, 1, 14); Add(0x12FFFFFF, sx + s, 1, 1, 14); }
+            else { Add(0x1F000000, sx, 1, 1, 14); if (colour is null) Add(0x12FFFFFF, sx + s, 1, 1, 14); }
         }
         return o;
     }

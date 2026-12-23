@@ -126,7 +126,8 @@ internal static class ElementRender
     {
         var v = d.Vitals;
         double? pct = stat switch { "hp" => v?.Hp?.Pct, "mp" => v?.Mp?.Pct, "exp" => v?.ExpPct, _ => null };
-        if (style == "game" && pct is { } gp && AuraRender.GameBar(g, rf, stat, gp, v, look ?? VitalsLook.Game, backdrop)) return;
+        if (pct is { } gp && (style == "game" || !backdrop) && AuraRender.GameBar(g, rf, stat, gp, v, look ?? VitalsLook.Game, backdrop, style)) return;   // the panel's blocks (no own backdrop) keep their layout in every style
+        if (VitalsSkins.OpStyles.Contains(style)) { PanelSkin.Ops(g, VitalsSkins.Bar(style, rf.X, rf.Y, rf.Width, rf.Height, (pct ?? 100) / 100, Math.Max(1, d.AreaH / 1080), stat)); return; }
         using (var back = new SolidBrush(PanelSkin.C(PanelRules.Trough))) g.FillRectangle(back, rf);
         if (pct is { } pc)
         {

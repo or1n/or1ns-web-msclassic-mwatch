@@ -24,7 +24,7 @@ internal static class AuraBuffsRow
     public static void Draw(Graphics g, float x, float y, IReadOnlyList<(Image? Img, double Left)> buffs, PanelRules.BuffSize r, VitalsLook look)
     {
         Load(); BuffSlot.Load(); var L = PanelLayouts.BuffsRow(buffs.Count, r.W, r.S, r.Gap, r.Pad); float s = (float)r.S, u = s / 32f;
-        if (look.BuffBack) PanelSkin.BuffsBack(g, new RectangleF(x, y, (float)r.W, (float)L.H), look.Gradient == "white", Math.Max(1, (int)Math.Round(s / 32.0)));
+        if (look.BuffBack) PanelSkin.BuffsBack(g, new RectangleF(x, y, (float)r.W, (float)L.H), look.Gradient, Math.Max(1, (int)Math.Round(s / 32.0)));
         for (int i = 0; i < buffs.Count; i++)
         {
             var q = new RectangleF(x + (float)L.Slots[i].X, y + (float)L.Slots[i].Y, s, s);

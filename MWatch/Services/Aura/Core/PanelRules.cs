@@ -77,8 +77,8 @@ public static class PanelRules
     }
 
     /// <summary>The buffs row glued to the drawn panel (left, top, pw, ph): centred on it, above or below, kept on the screen sideways.</summary>
-    public static (double X, double Y) GluedBuffs(BuffSize r, double left, double top, double pw, double ph, bool above, double W, double H) =>
-        (Math.Round(Math.Max(0, Math.Min(W - r.W, left + (pw - r.W) / 2))), Math.Round(above ? top - 0.01 * H - r.H : top + ph + 0.01 * H));
+    public static (double X, double Y) GluedBuffs(BuffSize r, double left, double top, double pw, double ph, bool above, double W, double H, string align = "center") =>
+        (Math.Round(Math.Max(0, Math.Min(W - r.W, align == "left" ? left : align == "right" ? left + pw - r.W : left + (pw - r.W) / 2))), Math.Round(above ? top - 0.01 * H - r.H : top + ph + 0.01 * H));
 
     /// <summary>A gauge's value text is left out when a percent is shown and the value has no "/" (EXP's value is its percent).</summary>
     public static string GaugeValue(string value, VitalsLook look) => look.PercentPos != "hidden" && !value.Contains('/') ? "" : value;

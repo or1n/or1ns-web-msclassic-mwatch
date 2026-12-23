@@ -98,6 +98,7 @@ internal static class AuraRender
         };
         var r = new RectangleF((float)b.X, (float)b.Y, (float)b.W, (float)b.H); string style = part?.Style ?? "game";
         if (style == "game" && stat is "hp" or "mp" or "exp" && pct is { } gp && GameBar(g, r, stat, gp, d.Vitals, part?.Look ?? VitalsLook.Game)) return;   // the game's own gauge sprites; plain look until they are loaded
+        if (VitalsSkins.OpStyles.Contains(style)) { PanelSkin.Ops(g, VitalsSkins.Bar(style, r.X, r.Y, r.Width, r.Height, (pct ?? 100) / 100, Math.Max(1, d.AreaH / 1080), stat)); return; }
         using (var back = new SolidBrush(Color.FromArgb(style == "plain" ? 140 : 200, 20, 20, 24))) g.FillRectangle(back, r);
         if (pct is { } pc)
         {
@@ -114,7 +115,7 @@ internal static class AuraRender
     }
 
     /// <summary>The vitals bar in the configurable game look (see <see cref="GaugeDraw"/>). False until the pictures are loaded.</summary>
-    internal static bool GameBar(Graphics g, RectangleF rf, string stat, double pct, VitalsReading? v, VitalsLook look, bool backdrop = true) => GaugeDraw.Block(g, rf, stat, pct, v, look, backdrop);
+    internal static bool GameBar(Graphics g, RectangleF rf, string stat, double pct, VitalsReading? v, VitalsLook look, bool backdrop = true, string style = "game") => GaugeDraw.Block(g, rf, stat, pct, v, look, backdrop, style);
 
     /// <summary>The small value text of a gauge: [cur/max] for HP and MP, cur[pct%] for EXP.</summary>
     internal static string BlockText(string stat, double pct, VitalsReading? v)
