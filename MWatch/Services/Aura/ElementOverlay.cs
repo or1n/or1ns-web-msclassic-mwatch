@@ -163,7 +163,13 @@ public sealed class ElementOverlay : IDisposable
             });
         d.Rows = [.. rows]; d.Buffs.Clear();
         if (e.Show!.Buffs)
-            foreach (var b in list) if (b.Cls == "on") d.Buffs.Add((b.Icon is { Length: > 0 } u ? Icons.Cached(u, out _) : null, SecsLeftOrNaN(b), b.Item, b.Duration));
+            // left to right as the icons sit in the game
+            foreach (var b in list.Where(x => x.Cls == "on").OrderBy(x => x.Slot ?? double.MaxValue)) d.Buffs.Add((Picture(b.Icon), SecsLeftOrNaN(b), b.Item, b.Duration));
+    }
+    /// <summary>A buff picture once it has arrived; asked for when MWatch does not have it yet.</summary>
+    private static System.Drawing.Image? Picture(string? src)
+    {
+        if (src is not { Length: > 0 }) return null; var img = Icons.Cached(src, out var known); if (!known) Icons.Warm([src]); return img;
     }
     private double SecsLeftOrNaN(BuffInfo b) => ElementFeed.SecsLeft(b, Environment.TickCount64 - Feed.ReceivedAt);
 

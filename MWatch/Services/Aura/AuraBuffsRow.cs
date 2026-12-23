@@ -37,8 +37,14 @@ internal static class AuraBuffsRow
         {
             var q = new RectangleF(x + (float)L.Slots[i].X, y + (float)L.Slots[i].Y, s, s);
             if (look.BoxBuffs) PanelSkin.Ops(g, VitalsSkins.Cornered(VitalsSkins.PlateFor(look.Gradient, q.X - r.BoxX, q.Y - r.BoxY, s + 2 * r.BoxX, s + 2 * r.BoxY, r.Unit), look.Corners));   // the background's section frame, one per buff
-            if (look.BuffStyle == "plate" && BuffSlot.Image is { } slot) SharpScale.Draw(g, slot, q); if (buffs[i].Img is { } im) { float z = look.BuffStyle == "plate" && buffs[i].Item ? s * 0.7f : s; SharpScale.Draw(g, im, new RectangleF(q.X + (s - z) / 2, q.Y + (s - z) / 2, z, z)); }
-            if (PanelLayouts.ShadeIndex(buffs[i].Left, buffs[i].Duration) is { } shade && Pic($"/data/sprites/ui/SkillIcon/CoolTime/{shade}.png") is { } grey) SharpScale.Draw(g, grey, q);
+            if (look.BuffStyle == "plate" && BuffSlot.Image is { } slot) SharpScale.Draw(g, slot, q);
+            if (buffs[i].Img is { } im)
+            {
+                // an item at its own size, centred on whole game pixels, as the game draws it (web itemRect)
+                if (buffs[i].Item && im.Width <= 32 && im.Height <= 32) SharpScale.Draw(g, im, new RectangleF(q.X + (32 - im.Width) / 2 * u, q.Y + (32 - im.Height) / 2 * u, im.Width * u, im.Height * u));
+                else SharpScale.Draw(g, im, q);
+            }
+            if (look.BuffStyle == "plate" && PanelLayouts.ShadeIndex(buffs[i].Left, buffs[i].Duration) is { } shade && Pic($"/data/sprites/ui/SkillIcon/CoolTime/{shade}.png") is { } grey) SharpScale.Draw(g, grey, q);
             if (PanelLayouts.TimeShown(buffs[i].Left) is not { } t) continue;
             if (t.Seconds) Seconds(g, t.Value, q);
             else if (Pic($"/data/sprites/ui/Basic/ItemNo/{t.Value}.png") is { } no) SharpScale.Draw(g, no, new RectangleF(q.X + u, q.Y + s - (no.Height + 1) * u, no.Width * u, no.Height * u));

@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace MWatch.Services;
 
 // What the Maple Watch page reports (POST /api/mwatch/state), as the hub relays it.
-public sealed record BuffInfo(int I, string Name, bool Learned, int Duration, string? Cls, string? Status, string? Hotkey = null, string? Icon = null, bool Item = false, double? Left = null);
+public sealed record BuffInfo(int I, string Name, bool Learned, int Duration, string? Cls, string? Status, string? Hotkey = null, string? Icon = null, bool Item = false, double? Left = null, double? Slot = null);
 public sealed record RecInfo(int I, string? Name, bool Armed, int Secs, int Frames, string? Session);
 public sealed record ReviewInfo(string? Name, int Frames, int Kept, string? Session);
 public sealed record RecConfig(string? Key, int Secs, int Every, bool AutoStop);
