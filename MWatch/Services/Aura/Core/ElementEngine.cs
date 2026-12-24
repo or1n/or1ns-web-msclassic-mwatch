@@ -78,6 +78,9 @@ public sealed class ElementEngine
     /// Evaluates every element. Writes the indexes of the ones to draw (list order) to <paramref name="show"/> and returns how many. An element that just
     /// became inactive stays in the list until its finish animation is done.
     /// </summary>
+    /// <summary>One bit per buff id element i has seen up (for one alert per ended buff).</summary>
+    public long SeenBuffs(int i) => _st[i].SeenBuffs;
+
     public int Evaluate(long now, int[] show)
     {
         var d = Doc; if (d is null) return 0;

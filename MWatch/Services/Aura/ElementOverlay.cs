@@ -102,36 +102,62 @@ public sealed class ElementOverlay : IDisposable
     {
         var vit = Feed.Vitals; var buffs = Feed.Buffs; int on = 0; foreach (var b in buffs) if (b.Cls == "on") on++;
         var placed = ElementLayout.LayoutDocument(doc, _w, _h, Math.Max(1, on)); Rectangle region = Rectangle.Empty;
+        var draws = new List<ElementDraw>();
         for (int k = 0; k < n; k++)
         {
-            int i = _act[k]; var e = doc.Elements[i]; if (!placed.TryGetValue(e.Id, out var pl)) { _act[k] = -1; continue; }
-            var d = _pool[i] ??= new ElementDraw();
+            int i = _act[k]; var e = doc.Elements[i]; if (!placed.TryGetValue(e.Id, out var first)) continue;
+            var ended = Ended(e, i, buffs);
+            for (int j = 0; j < Math.Max(1, ended.Count); j++)
+            {
+            ElementDraw d;
+            if (j == 0) d = _pool[i] ??= new ElementDraw();
+            else if (!_more.TryGetValue(i * 64 + j, out d!)) _more[i * 64 + j] = d = new ElementDraw();
+            var pl = j == 0 ? first : Shift(first, AlertStack.OffsetY(first.Box[1], first.Box[3], j, _h));
             d.El = e; d.Placed = pl; d.Alone = placed.TryGetValue(e.Id + "-buffs", out var al) ? al.Box : null; d.Vitals = vit; d.AreaH = _h; d.AreaW = _w;
             double t = Engine.ElapsedMs(i, now); double iconH = pl.Parts.TryGetValue("icon", out var ib) ? ib[3] : pl.Box[3];
             d.Anim = ElementAnim.At(e.Fx.Anim, t, Engine.FinishAt(i), iconH);
-            Fill(d, e, vit, buffs, now); d.Plan = e.IsPanel ? PanelPlan.Make(d) : null;
+            Fill(d, e, vit, buffs, now, j < ended.Count ? ended[j] : null); d.Plan = e.IsPanel ? PanelPlan.Make(d) : null;
             var r = ElementRender.Region(d, _w, _h); region = region.IsEmpty ? r : Rectangle.Union(region, r);
+            draws.Add(d);
+            }
         }
         if (region.Width < 1 || region.Height < 1) { if (_drawn) Clear(); return; }
         if (_bmp is null || _bmp.Width != region.Width || _bmp.Height != region.Height) { _bmp?.Dispose(); _layer?.Dispose(); _bmp = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppPArgb); _layer = new Bitmap(region.Width, region.Height, PixelFormat.Format32bppPArgb); }
         using (var g = Graphics.FromImage(_bmp))
         {
             g.Clear(Color.Transparent); g.TranslateTransform(-region.X, -region.Y);
-            for (int k = 0; k < n; k++) if (_act[k] >= 0) ElementRender.Draw(g, _pool[_act[k]]!, _layer!, region);
+            foreach (var d in draws) ElementRender.Draw(g, d, _layer!, region);
         }
         Push(_bmp, region); _drawn = true;
+    }
+
+    private readonly Dictionary<int, ElementDraw> _more = [];   // the second and later alerts of one "any buff" box
+
+    /// <summary>The buffs an "any buff" alert box shows now, each as its own alert.</summary>
+    private List<BuffInfo> Ended(Element e, int i, BuffInfo[] list)
+    {
+        if (!e.IsAlert || e.Trigger is not { BuffId: < 0 } t || t.Source is "hp" or "mp" or "exp") return [];
+        long seen; lock (Engine.Gate) seen = Engine.SeenBuffs(i);
+        return [.. list.Where(b => AlertStack.IsLost(seen, b.I, b.Cls == "on", b.Status, t.Secs, SecsLeftOrNaN(b))).Take(8)];
+    }
+
+    private static PlacedElement Shift(PlacedElement p, double dy)
+    {
+        double[] Move(double[] a) { var c = (double[])a.Clone(); c[1] += dy; return c; }
+        return new PlacedElement(Move(p.Box), p.Parts.ToDictionary(x => x.Key, x => Move(x.Value)));
     }
 
     private static string Num(double? v) => v is { } x ? x.ToString("N0", CultureInfo.InvariantCulture) : "--";
     private static string Clock(double? ms) { if (ms is not { } m || m < 0) return "--"; var s = (long)(m / 1000); return $"{s / 3600}:{s / 60 % 60:00}:{s % 60:00}"; }
 
     /// <summary>Resolves the buff, key, icon, text, info rows and buffs row of one element (strings are rebuilt here; one frame at most 20 times a second).</summary>
-    private void Fill(ElementDraw d, Element e, VitalsReading? vit, BuffInfo[] list, long now)
+    private void Fill(ElementDraw d, Element e, VitalsReading? vit, BuffInfo[] list, long now, BuffInfo? own = null)
     {
         var map = Engine.R.Map; BuffInfo? buff = null; int want = e.Trigger?.BuffId ?? -1;
         if (e.IsAlert)
         {
-            if (want >= 0) { foreach (var b in list) if (b.I == want) { buff = b; break; } }
+            if (own is not null) buff = own;
+            else if (want >= 0) { foreach (var b in list) if (b.I == want) { buff = b; break; } }
             else { int lost = Feed.LastLost; foreach (var b in list) if (b.I == lost) { buff = b; break; } buff ??= list.FirstOrDefault(); }
         }
         d.Key = buff?.Hotkey is { Length: > 0 } hk ? (hk == " " ? "Space" : hk) : Key;

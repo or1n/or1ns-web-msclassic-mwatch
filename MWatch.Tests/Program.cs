@@ -104,6 +104,9 @@ MWatch.Tests.V4Tests.Run(tdir, Check);
 MWatch.Tests.VitalsTests.Run(Check);
 MWatch.Tests.PanelTests.Run(tdir, Check);
 MWatch.Tests.HpMpTests.Run(tdir, Check);
+Check(MWatch.Aura.AlertStack.IsLost(1L << 2, 2, false, "gone", 0, double.NaN) && !MWatch.Aura.AlertStack.IsLost(1L << 2, 3, false, "not up", 0, double.NaN)
+    && !MWatch.Aura.AlertStack.IsLost(1L << 2, 2, false, "off", 0, double.NaN) && !MWatch.Aura.AlertStack.IsLost(1L << 2, 2, true, "up", 0, 50) && MWatch.Aura.AlertStack.IsLost(0, 1, true, "up", 10, 8), "each ended buff gets its own alert");
+Check(MWatch.Aura.AlertStack.OffsetY(100, 50, 2, 540) == 104 && MWatch.Aura.AlertStack.OffsetY(400, 50, 1, 540) == -52, "stacked alerts go away from the screen edge");
 
 // ---- document parse: v2 text is refused (the caller falls back to ?v=2) ----
 Check(AuraDoc.Parse("{\"v\":2,\"design\":{}}") is null, "v2 document is not a v3 document");
