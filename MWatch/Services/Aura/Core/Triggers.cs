@@ -32,6 +32,7 @@ public sealed class Readings
 public struct AuraState
 {
     public bool Active, HasSince, HasLastTrue, Seen, HasMissing, HasLast, HasLevel, HasMap;
+    public long SeenBuffs;   // one bit per buff id seen up, for "any buff ends"
     public long Since, LastTrue, MissingSince;
     public double Last, Level;
     public string? Map;
@@ -105,6 +106,13 @@ public static class Triggers
                     case When.Active: return T(on);
                     case When.Always: return Tri.True;
                     case When.Ends:
+                        if (t.BuffId < 0)
+                        {   // any one of them ending counts, also while others are still up
+                            long up = 0, down = 0;
+                            for (int i = 0; i < r.BuffCount; i++) { if (r.BuffOn[i]) up |= 1L << (r.BuffId[i] & 63); else down |= 1L << (r.BuffId[i] & 63); }
+                            nx.SeenBuffs = st.SeenBuffs | up;
+                            return T((t.Secs > 0 && on && !double.IsPositiveInfinity(rem) && rem <= t.Secs) || (nx.SeenBuffs & down) != 0);
+                        }
                         if (t.Secs > 0 && on && !double.IsPositiveInfinity(rem) && rem <= t.Secs) { nx.Seen = true; return Tri.True; }
                         nx.Seen = on || st.Seen;
                         return T(!on && st.Seen);
