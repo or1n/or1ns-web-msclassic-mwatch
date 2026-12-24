@@ -1,0 +1,16 @@
+bin/
+obj/
+publish/
+.vs/
+*.user
+data/
+
+# internal notes and documents stay on this PC; the README is the public document
+*.md
+!README.md
+!SECURITY.md
+!NOTICE.md
+!CREDITS.md
+*.log
+*.tmp
+*.bak
