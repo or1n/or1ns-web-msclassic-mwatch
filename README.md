@@ -2,9 +2,11 @@
 
 **The Windows companion of [Maple Watch](https://github.com/or1n/or1ns-web-msclassic-maple-watch): it draws your alerts and panel over MapleStory and plays the sounds**
 
-![.NET 10](https://img.shields.io/badge/.NET_10-512BD4?style=flat-square&logo=dotnet&logoColor=white) ![C#](https://img.shields.io/badge/C#-512BD4?style=flat-square) ![WinUI 3](https://img.shields.io/badge/WinUI_3-0078D4?style=flat-square&logo=windows&logoColor=white)
+![.NET 10](https://img.shields.io/badge/.NET_10-512BD4?style=flat-square&logo=dotnet&logoColor=white) ![C#](https://img.shields.io/badge/C#-512BD4?style=flat-square) ![WinUI 3](https://img.shields.io/badge/WinUI_3-0078D4?style=flat-square&logo=windows&logoColor=white) [![Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue?style=flat-square)](LICENSE)
 
 [What it does](#what-it-does) · [How it is built](#how-it-is-built) · [Install](#install) · [Safety](#safety) · [Credits](#credits-and-licence)
+
+<img src="docs/screenshots/mwatch-overlay-ingame.png" width="900" alt="MWatch overlay over the game">
 
 ## What it does
 
@@ -15,7 +17,23 @@
 
 The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to be running.
 
+<details>
+<summary><b>More screenshots (4)</b></summary>
+<br>
+
+<img src="docs/screenshots/mwatch-01.png" width="900" alt="MWatch window">
+
+<img src="docs/panel.png" width="900" alt="The vitals panel">
+
+<img src="docs/screenshots/mwatch-watched-strip.png" width="900" alt="The status bar that is read">
+
+<img src="docs/screenshots/mwatch-tray-menu.png" width="360" alt="Tray menu">
+
+</details>
+
 ## How it is built
+
+<img src="docs/diagrams/how-it-works.svg" width="900" alt="How MWatch works">
 
 | Layer | How |
 | --- | --- |
@@ -27,7 +45,7 @@ The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to
 
 ## Install
 
-Needs Windows 10 or 11 and the .NET 10 SDK. It installs to `%LOCALAPPDATA%\Programs\MWatch` with a Start menu shortcut.
+Needs Windows 10 (2004 or newer) or 11 and the .NET 10 SDK. It installs to `%LOCALAPPDATA%\Programs\MWatch` with a Start menu shortcut.
 
 ```powershell
 .\MWatch\publish.ps1
@@ -71,7 +89,7 @@ Game pictures and names belong to **Nexon**. This is a fan project, not affiliat
 
 Libraries: Windows App SDK (Microsoft), CommunityToolkit.Mvvm and H.NotifyIcon (MIT).
 
-Code and design by or1n. All rights reserved.
+Code and design by or1n, under the [Apache License 2.0](LICENSE) ([NOTICE](NOTICE)). Third-party material is listed in [CREDITS.md](CREDITS.md) and keeps its own terms.
 
 <!-- shared:begin -->
 > [!NOTE]

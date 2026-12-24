@@ -1,0 +1,82 @@
+{
+  "title": "MWatch: how it works",
+  "subtitle": "The web page reads the game window; MWatch draws the result over it",
+  "alt": "MWatch: how it works",
+  "columns": [
+    {
+      "nodes": [
+        {
+          "id": "n0",
+          "title": "Maple Watch page",
+          "role": "component",
+          "row": 0,
+          "lines": [
+            "reads the window you share"
+          ]
+        },
+        {
+          "id": "n1",
+          "title": "Game window",
+          "role": "source",
+          "row": 1,
+          "lines": [
+            "pixels only, never the process"
+          ]
+        }
+      ]
+    },
+    {
+      "nodes": [
+        {
+          "id": "n2",
+          "title": "Hub :8770",
+          "role": "component",
+          "row": 0,
+          "lines": [
+            "holds the design, sends events"
+          ]
+        }
+      ]
+    },
+    {
+      "nodes": [
+        {
+          "id": "n3",
+          "title": "MWatch",
+          "role": "component",
+          "row": 0,
+          "lines": [
+            "SSE client, overlay rules"
+          ]
+        },
+        {
+          "id": "n4",
+          "title": "Overlay, sounds, tray",
+          "role": "component",
+          "row": 1,
+          "lines": [
+            "click-through window"
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "n1",
+      "to": "n0"
+    },
+    {
+      "from": "n0",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "to": "n3"
+    },
+    {
+      "from": "n3",
+      "to": "n4"
+    }
+  ]
+}

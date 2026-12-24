@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 352" width="800" height="352" role="img" aria-label="MWatch: how it works" font-family="Segoe UI, system-ui, -apple-system, Arial, sans-serif">
+<title>MWatch: how it works</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#9aa7b4"/></marker></defs>
+<rect width="800" height="352" rx="14" fill="#0d1117"/>
+<text x="30" y="36" fill="#f0f6fc" font-size="19" font-weight="700">MWatch: how it works</text>
+<text x="30" y="58" fill="#8b949e" font-size="13">The web page reads the game window; MWatch draws the result over it</text>
+<path d="M143 234L143 188" fill="none" stroke="#9aa7b4" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M256 158L300 158" fill="none" stroke="#9aa7b4" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M526 158L570 158" fill="none" stroke="#9aa7b4" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#a)"/>
+<path d="M670 188L670 234" fill="none" stroke="#9aa7b4" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#a)"/>
+<rect x="30" y="128" width="226" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
+<text x="42" y="151" fill="#f0f6fc" font-size="13.5" font-weight="700">Maple Watch page</text>
+<text x="42" y="173" fill="#8b949e" font-size="12">reads the window you share</text>
+<rect x="30" y="234" width="226" height="60" rx="8" fill="#161b22" stroke="#f778ba" stroke-width="1.6"/>
+<text x="42" y="257" fill="#f0f6fc" font-size="13.5" font-weight="700">Game window</text>
+<text x="42" y="279" fill="#8b949e" font-size="12">pixels only, never the process</text>
+<rect x="300" y="128" width="226" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
+<text x="312" y="151" fill="#f0f6fc" font-size="13.5" font-weight="700">Hub :8770</text>
+<text x="312" y="173" fill="#8b949e" font-size="12">holds the design, sends events</text>
+<rect x="570" y="128" width="200" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
+<text x="582" y="151" fill="#f0f6fc" font-size="13.5" font-weight="700">MWatch</text>
+<text x="582" y="173" fill="#8b949e" font-size="12">SSE client, overlay rules</text>
+<rect x="570" y="234" width="200" height="60" rx="8" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/>
+<text x="582" y="257" fill="#f0f6fc" font-size="13.5" font-weight="700">Overlay, sounds, tray</text>
+<text x="582" y="279" fill="#8b949e" font-size="12">click-through window</text>
+<rect x="30" y="313" width="14" height="12" rx="3" fill="#161b22" stroke="#58a6ff" stroke-width="1.6"/><text x="50" y="324" fill="#8b949e" font-size="11">Part of the app</text>
+<rect x="162.4" y="313" width="14" height="12" rx="3" fill="#161b22" stroke="#f778ba" stroke-width="1.6"/><text x="182.4" y="324" fill="#8b949e" font-size="11">Input or source</text>
+</svg>
