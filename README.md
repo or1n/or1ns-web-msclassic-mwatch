@@ -2,7 +2,7 @@
 
 **The Windows companion of [Maple Watch](https://github.com/or1n/or1ns-web-msclassic-maple-watch): it draws your alerts and panel over MapleStory and plays the sounds**
 
-![.NET 10](https://img.shields.io/badge/.NET_10-512BD4?style=flat-square&logo=dotnet&logoColor=white) ![C#](https://img.shields.io/badge/C#-512BD4?style=flat-square) ![WinUI 3](https://img.shields.io/badge/WinUI_3-0078D4?style=flat-square&logo=windows&logoColor=white) [![Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue?style=flat-square)](LICENSE)
+![.NET 10](https://img.shields.io/badge/.NET_10-512BD4?style=flat-square&logo=dotnet&logoColor=white) ![C#](https://img.shields.io/badge/C%23-512BD4?style=flat-square) ![WinUI 3](https://img.shields.io/badge/WinUI_3-0078D4?style=flat-square&logo=windows&logoColor=white) [![Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue?style=flat-square)](LICENSE)
 
 [What it does](#what-it-does) · [Features](#features) · [How it is built](#how-it-is-built) · [Install](#install) · [Security](#security) · [Credits](#credits-and-licence)
 
