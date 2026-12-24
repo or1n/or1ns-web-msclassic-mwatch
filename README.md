@@ -1,10 +1,10 @@
 # MWatch
 
-**The Windows companion of [Maple Watch](https://github.com/or1n/or1ns-web-msclassic-maple-watch): it draws your alerts and panel over MapleStory and plays the sounds.**
+**The Windows companion of [Maple Watch](https://github.com/or1n/or1ns-web-msclassic-maple-watch): it draws your alerts and panel over MapleStory and plays the sounds**
 
-Maple Watch (the web page) does the watching. MWatch adds what a browser cannot do: a see-through window over the game, sounds while the browser is in the background, hotkeys and the tray.
+![.NET 10](https://img.shields.io/badge/.NET_10-512BD4?style=flat-square&logo=dotnet&logoColor=white) ![C#](https://img.shields.io/badge/C#-512BD4?style=flat-square) ![WinUI 3](https://img.shields.io/badge/WinUI_3-0078D4?style=flat-square&logo=windows&logoColor=white)
 
-![The panel as MWatch draws it](docs/panel.png)
+[What it does](#what-it-does) · [How it is built](#how-it-is-built) · [Install](#install) · [Safety](#safety) · [Credits](#credits-and-licence)
 
 ## What it does
 
@@ -15,7 +15,25 @@ Maple Watch (the web page) does the watching. MWatch adds what a browser cannot 
 
 The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to be running.
 
-## How it stays safe
+## How it is built
+
+| Layer | How |
+| --- | --- |
+| **App** | C# on .NET 10 with WinUI 3, unpackaged and self-contained |
+| **Logic** | Pure overlay rules in `MWatch/Services/Aura/Core`, ported from the web app |
+| **Data** | The design is saved on the Maple Watch hub, not in MWatch, so the hub has to be running |
+| **Network** | Talks only to the local hub on 127.0.0.1:8770 |
+| **Quality** | `dotnet run --project MWatch.Tests`, checked against the web app's vectors, from a checkout of the [suite](https://github.com/or1n/or1ns-web-apps) |
+
+## Install
+
+Needs Windows 10 or 11 and the .NET 10 SDK. It installs to `%LOCALAPPDATA%\Programs\MWatch` with a Start menu shortcut.
+
+```powershell
+.\MWatch\publish.ps1
+```
+
+## Safety
 
 - The screen is captured by the web page from the window you choose to share (Windows screen capture, with your consent).
 - MWatch never opens, reads or writes the game process, never hooks it and never sends clicks. The only input it can send is the opt-in key sender below.
@@ -23,7 +41,9 @@ The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to
 - Alerts are drawn in MWatch's own see-through, click-through window that never takes focus.
 - It talks only to the local hub on 127.0.0.1:8770.
 
-## Key sender (off by default)
+<details>
+<summary><b>Key sender (off by default)</b></summary>
+<br>
 
 A Maple Watch rule can ask for a key press (for example a potion at low HP). MWatch sends it with Win32 `SendInput` using scan codes (`KEYEVENTF_SCANCODE`), and only when all of this holds:
 
@@ -37,18 +57,23 @@ Every request, sent or refused, is written to the visible log in the settings (g
 
 Be honest about what this is: software-injected input is visible to the game (Windows marks it as injected) and may be filtered or treated as a rule violation. Hardware-level simulation (a USB HID device) is out of scope. Use it only where the game's rules allow it, at your own risk.
 
-## Build and install
+</details>
 
-Needs Windows 10 or 11 and the .NET 10 SDK.
+## Related
 
-```powershell
-.\MWatch\publish.ps1
-```
+**MSClassic suite:** [Hub](https://github.com/or1n/or1ns-web-msclassic-hub) · [Sin Builder](https://github.com/or1n/or1ns-web-msclassic-sin-builder) · [Scroll Lab](https://github.com/or1n/or1ns-web-msclassic-scroll-lab) · [Market](https://github.com/or1n/or1ns-web-msclassic-market) · [NX Portfolio](https://github.com/or1n/or1ns-web-msclassic-nx-portfolio) · [Maple Watch](https://github.com/or1n/or1ns-web-msclassic-maple-watch) · [Chrome extension](https://github.com/or1n/or1ns-web-msclassic-market-chromium-extension) · [Tray](https://github.com/or1n/or1ns-web-msclassic-tray)
 
-It installs to `%LOCALAPPDATA%\Programs\MWatch` with a Start menu shortcut and starts it.
+[All repositories](https://github.com/or1n/or1ns-web-apps) · [Shared UI library](https://github.com/or1n/or1ns-web-shared)
 
-## How it is built
+## Credits and licence
 
-C# on .NET 10 with WinUI 3, unpackaged and self-contained. `MWatch/Services/Aura/Core` holds the pure overlay logic, ported from the web app and checked against the same vectors (`dotnet run --project MWatch.Tests`, from a checkout of the [suite](https://github.com/or1n/or1ns-web-apps)); `MWatch/Services/Aura` draws it.
+Game pictures and names belong to **Nexon**. This is a fan project, not affiliated with or endorsed by Nexon.
 
-Game pictures and names belong to Nexon. This is a fan project and is not affiliated with or endorsed by Nexon.
+Libraries: Windows App SDK (Microsoft), CommunityToolkit.Mvvm and H.NotifyIcon (MIT).
+
+Code and design by or1n. All rights reserved.
+
+<!-- shared:begin -->
+> [!NOTE]
+> **How this is made.** I'm a software developer (or1n). I build and learn in the open and use AI coding assistants, mainly Claude (Anthropic), to draft, review and explain code. I design, test and decide every change myself.
+<!-- shared:end -->

@@ -1,3 +1,3 @@
-# MWatch
+# MWatch (app project)
 
-See the [README](../README.md) at the top of the repository.
+The WinUI 3 app. What it does, how to install it and how it stays safe: [MWatch README](../README.md).
