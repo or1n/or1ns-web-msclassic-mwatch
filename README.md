@@ -4,16 +4,22 @@
 
 ![.NET 10](https://img.shields.io/badge/.NET_10-512BD4?style=flat-square&logo=dotnet&logoColor=white) ![C#](https://img.shields.io/badge/C#-512BD4?style=flat-square) ![WinUI 3](https://img.shields.io/badge/WinUI_3-0078D4?style=flat-square&logo=windows&logoColor=white) [![Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue?style=flat-square)](LICENSE)
 
-[What it does](#what-it-does) · [How it is built](#how-it-is-built) · [Install](#install) · [Safety](#safety) · [Credits](#credits-and-licence)
+[What it does](#what-it-does) · [Features](#features) · [How it is built](#how-it-is-built) · [Install](#install) · [Security](#security) · [Credits](#credits-and-licence)
 
 <img src="docs/screenshots/mwatch-overlay-ingame.png" width="900" alt="MWatch overlay over the game">
 
 ## What it does
 
-- **Overlay:** the alerts and the Vitals panel you design on the Maple Watch page, in the same backgrounds, bar styles, spacing and buff row. Changes show at once.
-- **Sounds:** buff tones, spoken lines and HP, MP and EXP chimes, while MWatch is running.
-- **Status and buffs:** hub, page and game window, the tracked buffs and their countdowns.
-- **Hotkeys and tray:** reset or pause the session, start a recording, close to tray, start with Windows.
+MWatch draws what the Maple Watch page reads over the game window, so alerts are seen and heard while you play.
+
+## Features
+
+| Feature | What you get |
+| --- | --- |
+| **Overlay** | The alerts and the Vitals panel you design on the Maple Watch page, in the same backgrounds, bar styles, spacing and buff row. Changes show at once. |
+| **Sounds** | Buff tones, spoken lines and HP, MP and EXP chimes, while MWatch is running. |
+| **Status and buffs** | Hub, page and game window, the tracked buffs and their countdowns. |
+| **Hotkeys and tray** | Reset or pause the session, start a recording, close to tray, start with Windows. |
 
 The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to be running.
 
@@ -51,7 +57,7 @@ Needs Windows 10 (2004 or newer) or 11 and the .NET 10 SDK. It installs to `%LOC
 .\MWatch\publish.ps1
 ```
 
-## Safety
+## Security
 
 - The screen is captured by the web page from the window you choose to share (Windows screen capture, with your consent).
 - MWatch never opens, reads or writes the game process, never hooks it and never sends clicks. The only input it can send is the opt-in key sender below.
