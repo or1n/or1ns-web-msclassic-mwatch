@@ -15,6 +15,7 @@ public sealed class AlertOverlay : IDisposable
     private readonly Thread _thread;
     private readonly Win32.WndProc _proc;
     private IntPtr _hwnd, _game;
+    private GameEvents? _events;
     private volatile string _buff = "";
     private volatile OverlayDesign _design = new();
     private volatile OverlayDesign? _liveDesign;
@@ -103,9 +104,10 @@ public sealed class AlertOverlay : IDisposable
         var wc = new Win32.WNDCLASSEX { Size = (uint)Marshal.SizeOf<Win32.WNDCLASSEX>(), WndProc = Marshal.GetFunctionPointerForDelegate(_proc), Instance = inst, ClassName = "MWatchOverlay2" };
         Win32.RegisterClassExW(ref wc);
         _hwnd = Win32.CreateWindowExW(
-            Win32.WS_EX_LAYERED | Win32.WS_EX_TRANSPARENT | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_NOACTIVATE | Win32.WS_EX_TOPMOST,
+            Win32.WS_EX_LAYERED | Win32.WS_EX_TRANSPARENT | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_NOACTIVATE,
             wc.ClassName, "MWatch overlay", Win32.WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, inst, IntPtr.Zero);
         Win32.SetTimer(_hwnd, TIMER_FOLLOW, 500, IntPtr.Zero);
+        _events = new GameEvents(_hwnd, () => _game, Follow);
         while (Win32.GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0) { Win32.TranslateMessage(ref msg); Win32.DispatchMessageW(ref msg); }
     }
 
@@ -128,6 +130,8 @@ public sealed class AlertOverlay : IDisposable
                 Follow(); Win32.SetTimer(h, TIMER_FRAME, 33, IntPtr.Zero); return 0;
             case Win32.WM_TIMER when w == TIMER_FOLLOW:
                 Follow(); if (_paused && _liveDesign is null && _shownAt == 0) DrawBadge(); return 0;
+            case Win32.WM_TIMER when w == GameEvents.SettleTimer:
+                Win32.KillTimer(h, GameEvents.SettleTimer); Follow(); if (_paused && _liveDesign is null && _shownAt == 0) DrawBadge(); return 0;
             case WM_PAUSE:
                 Follow(); if (_liveDesign is null && _shownAt == 0) IdleDraw(); return 0;
             case Win32.WM_TIMER when w == TIMER_FRAME:
@@ -136,7 +140,7 @@ public sealed class AlertOverlay : IDisposable
             case WM_SHOW_END:
                 Win32.SetTimer(h, TIMER_FRAME, 33, IntPtr.Zero); return 0;
             case WM_STOP: Win32.DestroyWindow(h); return 0;
-            case Win32.WM_DESTROY: Win32.PostQuitMessage(0); return 0;
+            case Win32.WM_DESTROY: _events?.Dispose(); Win32.PostQuitMessage(0); return 0;
         }
         return Win32.DefWindowProcW(h, msg, w, l);
     }
@@ -229,6 +233,12 @@ public sealed class AlertOverlay : IDisposable
     /// <summary>Sits exactly on the game's client area, or hides when the game is closed, minimised or the overlay is off.</summary>
     private void Follow()
     {
+        Place();
+        _events?.Watch();
+    }
+
+    private void Place()
+    {
         if (_game == IntPtr.Zero || !Win32.IsWindow(_game) || Win32.IsIconic(_game) || !GameWindow.Is(_game, GameTitle)) _game = GameWindow.Find(GameTitle);
         GameFound = _game != IntPtr.Zero;
         bool on = Enabled || _liveDesign is not null;
@@ -242,7 +252,7 @@ public sealed class AlertOverlay : IDisposable
         if (_w != rc.Right || _h != rc.Bottom) _regionKey = null;
         _w = rc.Right; _h = rc.Bottom; _gx = p.X; _gy = p.Y;
         // the window itself is placed by UpdateLayeredWindow around the text; here it is only kept on top and shown
-        Win32.SetWindowPos(_hwnd, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOACTIVATE | Win32.SWP_SHOWWINDOW | 0x0001 /* NOSIZE */ | 0x0002 /* NOMOVE */);
+        OverlayZ.Place(_hwnd, _game);
         _visible = true;
     }
 

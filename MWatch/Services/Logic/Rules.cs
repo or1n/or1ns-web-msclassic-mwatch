@@ -4,12 +4,65 @@ namespace MWatch.Services;
 
 // Small rules without any Windows or network call, so MWatch.Tests can run them.
 
-/// <summary>Which window is the game: the real game process AND the title text from the settings.</summary>
+/// <summary>Which window is the game: the game program (its exe name and folder) AND the title text from the settings. A title alone never counts.</summary>
 public static class GameMatch
 {
     public const string ProcessName = "MapleStory";
     public static bool Title(string title, string part) => !string.IsNullOrWhiteSpace(part) && title.Contains(part, StringComparison.OrdinalIgnoreCase);
-    public static bool Is(string title, string? process, string part) => Title(title, part) && string.Equals(process, ProcessName, StringComparison.OrdinalIgnoreCase);
+    /// <summary>The folder MapleStory Classic World is installed in; other MapleStory clients have their own.</summary>
+    public const string ClassicFolder = "maplestorycw";
+    public static bool Is(string title, string? process, string part, string? imagePath = null, string? wanted = null) => Rank(title, process, imagePath, part, wanted) > 0;
+
+    /// <summary>
+    /// 0: not the game. 2: the MapleStory Classic program, or exactly the one named in the settings.
+    /// 1: a MapleStory process whose folder could not be read. <paramref name="wanted"/> (the setting) is an exe name or the end of a path.
+    /// </summary>
+    public static int Rank(string title, string? process, string? imagePath, string part, string? wanted)
+    {
+        if (!Title(title, part)) return 0;
+        var path = imagePath?.Replace('/', (char)92) ?? "";
+        var file = path.Length > 0 ? path[(path.LastIndexOf((char)92) + 1)..] : process is null ? "" : process + ".exe";
+        var want = (wanted ?? "").Trim().Trim('"').Replace('/', (char)92);
+        if (want.Length > 0)
+        {
+            if (want.Length > 2 && want[1] == ':') want = want[2..];   // a full path: Windows reports the drive under another name
+            if (want.Contains((char)92)) return path.EndsWith((char)92 + want.TrimStart((char)92), StringComparison.OrdinalIgnoreCase) ? 2 : 0;
+            if (!want.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) want += ".exe";
+            return string.Equals(file, want, StringComparison.OrdinalIgnoreCase) ? 2 : 0;
+        }
+        if (!string.Equals(file, ProcessName + ".exe", StringComparison.OrdinalIgnoreCase)) return 0;
+        if (path.Length == 0) return 1;
+        return path.Contains((char)92 + ClassicFolder + (char)92, StringComparison.OrdinalIgnoreCase) ? 2 : 0;
+    }
+}
+
+/// <summary>One window in the stacking order, as seen from the game upwards.</summary>
+public readonly record struct ZWin(IntPtr Handle, bool Visible, bool Topmost);
+
+/// <summary>Where an overlay must go so that it lies directly above the game: whatever covers the game then covers the overlay too.</summary>
+public static class ZOrderRule
+{
+    public enum Move { None, TopOfBand, After }
+
+    /// <summary>
+    /// <paramref name="above"/>: the windows above the game, the nearest first. <paramref name="ours"/>: MWatch's other overlay windows,
+    /// which may lie between. The overlay is in place when no other visible window separates it from the game and it is in the game's band
+    /// (topmost or not).
+    /// </summary>
+    public static (Move Move, IntPtr After) Decide(IReadOnlyList<ZWin> above, IntPtr self, IReadOnlySet<IntPtr> ours, bool selfTopmost, bool gameTopmost)
+    {
+        foreach (var w in above)
+        {
+            if (w.Handle == self) { if (selfTopmost == gameTopmost) return (Move.None, IntPtr.Zero); break; }
+            if (w.Visible && !ours.Contains(w.Handle)) break;
+        }
+        foreach (var w in above)
+        {
+            if (w.Handle == self) continue;
+            return w.Topmost == gameTopmost ? (Move.After, w.Handle) : (Move.TopOfBand, IntPtr.Zero);
+        }
+        return (Move.TopOfBand, IntPtr.Zero);
+    }
 }
 
 /// <summary>Whether the window in front is the Maple Watch page (it handles the session hotkeys itself then).</summary>

@@ -24,6 +24,41 @@ internal static partial class Win32
     [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetClientRect(IntPtr hWnd, out RECT r);
     [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] public static partial bool ClientToScreen(IntPtr hWnd, ref POINT p);
     [LibraryImport("user32.dll")] public static partial IntPtr GetForegroundWindow();
+    [LibraryImport("user32.dll")] public static partial IntPtr GetWindow(IntPtr hWnd, uint cmd);
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] public static partial IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW", StringMarshalling = StringMarshalling.Utf16)] public static partial int GetClassName(IntPtr hWnd, [Out] char[] buf, int max);
+    public const uint GW_HWNDPREV = 3, GW_OWNER = 4;
+    public const int GWL_EXSTYLE = -20;
+    public static bool IsTopmost(IntPtr h) => (GetWindowLongPtr(h, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+    public static string ClassOf(IntPtr h)
+    {
+        var buf = new char[256];
+        int n = GetClassName(h, buf, buf.Length);
+        return n > 0 ? new string(buf, 0, n) : "";
+    }
+
+    // ---- window events, out of context: Windows posts them to this thread; nothing is loaded into any other program ----
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)] public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+    public const uint EVENT_SYSTEM_FOREGROUND = 3, EVENT_SYSTEM_MINIMIZEEND = 0x17, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_LOCATIONCHANGE = 0x800B, WINEVENT_OUTOFCONTEXT = 0;
+    [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEventProc proc, uint pid, uint thread, uint flags);
+    [LibraryImport("user32.dll")][return: MarshalAs(UnmanagedType.Bool)] public static partial bool UnhookWinEvent(IntPtr hook);
+
+    // ---- the path of a running program, asked from Windows without opening that program ----
+    [StructLayout(LayoutKind.Sequential)] private struct PROCESS_IMAGE { public IntPtr ProcessId; public ushort Length, MaximumLength; public IntPtr Buffer; }
+    [DllImport("ntdll.dll")] private static extern int NtQuerySystemInformation(int infoClass, ref PROCESS_IMAGE info, int size, out int returned);
+    /// <summary>The image path in device form (\Device\HarddiskVolume3\...\name.exe), or null. No handle to the process is opened.</summary>
+    public static string? ImagePathOf(uint pid)
+    {
+        const int Bytes = 2048;
+        var buf = Marshal.AllocHGlobal(Bytes);
+        try
+        {
+            var info = new PROCESS_IMAGE { ProcessId = (IntPtr)pid, MaximumLength = Bytes, Buffer = buf };
+            return NtQuerySystemInformation(88 /* SystemProcessIdInformation */, ref info, Marshal.SizeOf<PROCESS_IMAGE>(), out _) == 0 && info.Length > 0
+                ? Marshal.PtrToStringUni(info.Buffer, info.Length / 2) : null;
+        }
+        finally { Marshal.FreeHGlobal(buf); }
+    }
 
     public static string TitleOf(IntPtr h)
     {
@@ -82,7 +117,8 @@ internal static partial class Win32
     public const uint WM_DESTROY = 2, WM_PAINT = 0xF, WM_TIMER = 0x113, WM_APP = 0x8000, WM_CLOSE = 0x10, WM_ERASEBKGND = 0x14;
     public const uint SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
     public const int SW_HIDE = 0, SW_SHOWNOACTIVATE = 4;
-    public static readonly IntPtr HWND_TOPMOST = new(-1);
+    public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2;
+    public static readonly IntPtr HWND_TOPMOST = new(-1), HWND_NOTOPMOST = new(-2), HWND_TOP = IntPtr.Zero;
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern ushort RegisterClassExW(ref WNDCLASSEX wc);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr CreateWindowExW(int exStyle, string className, string title, int style, int x, int y, int w, int h, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);

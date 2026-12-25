@@ -93,6 +93,18 @@ internal static class AuditTests
     private static void Rules(Action<bool, string, string> ok)
     {
         // MW5
+        const string Cw = @"\Device\HarddiskVolume3\Nexon\Library\maplestorycw\appdata\MapleStory.exe", Other = @"\Device\HarddiskVolume3\Nexon\Library\maplestory\appdata\MapleStory.exe";
+        ok(GameMatch.Rank("MapleStory", "MapleStory", Cw, "MapleStory", "") == 2 && GameMatch.Rank("MapleStory", "MapleStory", Other, "MapleStory", "") == 0 && GameMatch.Rank("MapleStory", "MapleStory", null, "MapleStory", null) == 1, "the classic folder is picked, another client is not", "");
+        ok(GameMatch.Rank("MapleStory", "MapleStory", Other, "MapleStory", "MapleStory.exe") == 2 && GameMatch.Rank("MapleStory", "MapleStory", Other, "MapleStory", @"C:\Nexon\Library\maplestory\appdata\MapleStory.exe") == 2 && GameMatch.Rank("MapleStory", "MapleStory", Other, "MapleStory", @"maplestory\appdata\MapleStory.exe") == 2
+            && GameMatch.Rank("MapleStory", "MapleStory", Cw, "MapleStory", "game") == 0 && GameMatch.Rank("chat", "MapleStory", Cw, "MapleStory", "") == 0, "the game program setting overrides", "");
+        var mine = new HashSet<IntPtr> { 7, 8 };
+        ZWin W(int h, bool visible = true, bool top = false) => new(h, visible, top);
+        var none = ZOrderRule.Move.None; var after = ZOrderRule.Move.After; var band = ZOrderRule.Move.TopOfBand;
+        ok(ZOrderRule.Decide([W(7)], 7, mine, false, false).Move == none && ZOrderRule.Decide([W(1, false), W(8), W(7), W(2)], 7, mine, false, false).Move == none, "already directly above the game", "");
+        ok(ZOrderRule.Decide([W(2), W(7)], 7, mine, false, false) == (after, (IntPtr)2), "a window between: go under it, above the game", "");
+        ok(ZOrderRule.Decide([W(7, top: true)], 7, mine, true, false).Move == band && ZOrderRule.Decide([], 7, mine, false, false).Move == band
+            && ZOrderRule.Decide([W(3, top: true)], 7, mine, false, false).Move == band, "top of the game's band, never above a topmost window", "");
+        ok(ZOrderRule.Decide([W(3, top: true), W(7, top: true)], 7, mine, true, true) == (after, (IntPtr)3) && ZOrderRule.Decide([W(7, top: true)], 7, mine, true, true).Move == none, "a topmost game takes a topmost overlay", "");
         ok(GameMatch.Is("MapleStory", "MapleStory", "MapleStory") && GameMatch.Is("MapleStory Classic World", "maplestory", "maple"), "the game matches", "");
         ok(!GameMatch.Is("MapleStory guide - Browser", "chrome", "MapleStory") && !GameMatch.Is("MapleStory", "explorer", "MapleStory") && !GameMatch.Is("MapleStory", null, "MapleStory") && !GameMatch.Is("MapleStory", "MapleStory", " "), "a title alone does not", "");
         // MW10

@@ -61,7 +61,8 @@ Needs Windows 10 (2004 or newer) or 11 and the .NET 10 SDK. It installs to `%LOC
 
 - The screen is captured by the web page from the window you choose to share (Windows screen capture, with your consent).
 - MWatch never opens, reads or writes the game process, never hooks it and never sends clicks. The only input it can send is the opt-in key sender below.
-- The game window is the visible window of the `MapleStory` process whose title contains the text in the settings; a browser tab with that word does not count.
+- The game window is picked by its program, `MapleStory.exe` in the `maplestorycw` folder, plus the title text in the settings; a title alone never counts. Another program can be named in the settings, and the window picked is shown there. Windows is asked for the program's path; the game is not opened.
+- The overlays sit directly above the game window: whatever covers the game covers them too. MWatch only restacks its own windows and listens to Windows events out of context. Exclusive fullscreen hides any overlay window; use windowed or borderless.
 - The start key comes from **Raw Input**: Windows gives MWatch a copy of your own key presses. The game receives them unchanged.
 - Alerts are drawn in MWatch's own see-through, click-through window that never takes focus.
 - It talks only to the local hub on 127.0.0.1:8770.

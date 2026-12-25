@@ -62,6 +62,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] public partial string SetupMessage { get; set; } = "Open the Maple Watch page and share the MapleStory window to start.";
     [ObservableProperty] public partial BuffRow? Selected { get; set; }
     [ObservableProperty] public partial string WindowTitle { get; set; } = "MapleStory";
+    [ObservableProperty] public partial string GameExe { get; set; } = "";
     [ObservableProperty] public partial bool OverlayOn { get; set; }
     [ObservableProperty] public partial bool VitalsOn { get; set; }
     private readonly VitalsOverlay _vitals;
@@ -130,7 +131,7 @@ public sealed partial class MainViewModel : ObservableObject
         _hub = hub; _overlay = overlay; _vitals = vitals; _settings = settings; _aura = aura;
         VitalsOn = settings.VitalsOn; vitals.Enabled = VitalsOn;
         _ui = DispatcherQueue.GetForCurrentThread();
-        WindowTitle = settings.WindowTitle; OverlayOn = settings.OverlayOn; CloseToTray = settings.CloseToTray;
+        WindowTitle = settings.WindowTitle; GameExe = settings.GameExe; Services.GameWindow.Wanted = settings.GameExe; OverlayOn = settings.OverlayOn; CloseToTray = settings.CloseToTray;
         StartWithWindows = AppSettings.StartWithWindows;
         MapleCursorOn = settings.MapleCursor;
         ThemeIndex = Math.Clamp(settings.Theme, 0, 2); ZoomPct = Math.Clamp(settings.Zoom, 70, 160);
@@ -192,7 +193,23 @@ public sealed partial class MainViewModel : ObservableObject
         PageClosed = !page;
         if (!page) { PageOk = false; PageText = HubOk ? "Not open" : "-"; NeedsSharing = true; SetupMessage = HubOk ? "Open the Maple Watch page and share the MapleStory window to start." : "The hub is not running. Start the MSClassic tray."; }
         GameOk = _overlay.GameFound;
-        GameText = !GameOk ? $"No MapleStory window with \"{WindowTitle}\" in its title" : OverlayOn ? "Found · alerts shown over it" : "Found · overlay off";
+        var pick = GameOk ? Services.GameWindow.Describe(_overlay.Game, _settings.WindowTitle) : null;
+        GameText = pick is null ? $"No {(GameExe.Length > 0 ? GameExe : "MapleStory Classic")} window with \"{WindowTitle}\" in its title"
+            : $"{(OverlayOn ? "Alerts shown over" : "Overlay off; found")} \"{pick.Title}\" ({pick.Exe}{(pick.Rank < 2 ? ", folder not readable" : "")}, {pick.Width}×{pick.Height}{(pick.Class.Length > 0 ? ", " + pick.Class : "")})";
+        ReportGame(pick);
+    }
+
+    private string _sentGame = "";
+    private long _sentGameAt;
+    /// <summary>Tells the Maple Watch page which window is the game (title, size and window number), so it can check what is shared.</summary>
+    private void ReportGame(Services.GamePick? pick)
+    {
+        if (!HubOk) { _sentGame = ""; return; }
+        var json = pick is null ? "{\"found\":false}"
+            : $"{{\"found\":true,\"hwnd\":{(long)pick.Window},\"title\":\"{System.Text.Json.JsonEncodedText.Encode(pick.Title)}\",\"exe\":\"{System.Text.Json.JsonEncodedText.Encode(pick.Exe)}\",\"w\":{pick.Width},\"h\":{pick.Height}}}";
+        if (json == _sentGame && Environment.TickCount64 - _sentGameAt < 5000) return;
+        _sentGame = json; _sentGameAt = Environment.TickCount64;
+        _ = _hub.PostAsync("api/mwatch/window", json);
     }
 
     private void Apply(PageState s)
@@ -323,12 +340,13 @@ public sealed partial class MainViewModel : ObservableObject
         catch (System.ComponentModel.Win32Exception) { /* the user said No to the Windows prompt */ }
     }
     [RelayCommand] private Task OpenRecordings() => Report(_hub.OpenFolderAsync(_session), "Open recordings");
-    [RelayCommand] private static void OpenPage() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(new Uri(HubClient.Base, "hub/maple-watch.html").ToString()) { UseShellExecute = true });
-    [RelayCommand] private static void OpenDesigner() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(new Uri(HubClient.Base, "hub/overlay.html").ToString()) { UseShellExecute = true });
+    [RelayCommand] private static void OpenPage() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(new Uri(HubClient.Base, "maple-watch/").ToString()) { UseShellExecute = true });
+    [RelayCommand] private static void OpenDesigner() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(new Uri(HubClient.Base, "maple-watch/overlay.html").ToString()) { UseShellExecute = true });
 
     partial void OnSelectedChanged(BuffRow? value) => RecordCommand.NotifyCanExecuteChanged();
     partial void OnPageOkChanged(bool value) => RecordCommand.NotifyCanExecuteChanged();
     partial void OnWindowTitleChanged(string value) { if (_loading) return; _settings.WindowTitle = value.Trim(); _settings.Save(); _overlay.GameTitle = _settings.WindowTitle; _aura.Overlay.GameTitle = _settings.WindowTitle; _aura.Overlay.ResetGame(); Keys2.GameTitle = _settings.WindowTitle; _vitals.GameTitle = _settings.WindowTitle; _vitals.ResetGame(); _overlay.ResetGame(); }
+    partial void OnGameExeChanged(string value) { if (_loading) return; _settings.GameExe = value.Trim(); _settings.Save(); Services.GameWindow.Wanted = _settings.GameExe; _overlay.ResetGame(); _vitals.ResetGame(); _aura.Overlay.ResetGame(); }
     partial void OnOverlayOnChanged(bool value) { if (_loading) return; _settings.OverlayOn = value; _settings.Save(); ApplyModes(); }
     partial void OnCloseToTrayChanged(bool value) { if (_loading) return; _settings.CloseToTray = value; _settings.Save(); }
     /// <summary>The element window when a v3/v4 document is in use, else the old alert and vitals windows. The alert window stays on for the PAUSED badge.</summary>

@@ -19,6 +19,7 @@ public sealed class ElementOverlay : IDisposable
     private readonly Thread _thread;
     private readonly Win32.WndProc _proc;
     private IntPtr _hwnd, _game;
+    private GameEvents? _events;
     private bool _visible, _drawn;
     private int _w, _h, _gx, _gy, _lastVer = -1, _lastW;
     private ulong _lastMask;
@@ -69,9 +70,10 @@ public sealed class ElementOverlay : IDisposable
         var inst = Win32.GetModuleHandle(null);
         var wc = new Win32.WNDCLASSEX { Size = (uint)Marshal.SizeOf<Win32.WNDCLASSEX>(), WndProc = Marshal.GetFunctionPointerForDelegate(_proc), Instance = inst, ClassName = "MWatchElements" };
         Win32.RegisterClassExW(ref wc);
-        _hwnd = Win32.CreateWindowExW(Win32.WS_EX_LAYERED | Win32.WS_EX_TRANSPARENT | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_NOACTIVATE | Win32.WS_EX_TOPMOST,
+        _hwnd = Win32.CreateWindowExW(Win32.WS_EX_LAYERED | Win32.WS_EX_TRANSPARENT | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_NOACTIVATE,
             wc.ClassName, "MWatch elements", Win32.WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, inst, IntPtr.Zero);
         Win32.SetTimer(_hwnd, TIMER_FOLLOW, 500, IntPtr.Zero);
+        _events = new GameEvents(_hwnd, () => _game, Follow);
         Win32.SetTimer(_hwnd, TIMER_TICK, 50, IntPtr.Zero);
         while (Win32.GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0) { Win32.TranslateMessage(ref msg); Win32.DispatchMessageW(ref msg); }
     }
@@ -83,7 +85,8 @@ public sealed class ElementOverlay : IDisposable
             case Win32.WM_TIMER when w == TIMER_FOLLOW: Follow(); return 0;
             case Win32.WM_TIMER when w == TIMER_TICK: try { Tick(); } catch (Exception ex) when (ex is ArgumentException or ExternalException or InvalidOperationException or OutOfMemoryException) { _lastVer = -1; } return 0;
             case WM_STOP: Win32.DestroyWindow(h); return 0;
-            case Win32.WM_DESTROY: Win32.PostQuitMessage(0); return 0;
+            case Win32.WM_TIMER when w == GameEvents.SettleTimer: Win32.KillTimer(h, GameEvents.SettleTimer); Follow(); return 0;
+            case Win32.WM_DESTROY: _events?.Dispose(); Win32.PostQuitMessage(0); return 0;
         }
         return Win32.DefWindowProcW(h, msg, w, l);
     }
@@ -231,6 +234,12 @@ public sealed class ElementOverlay : IDisposable
     /// <summary>Sits exactly on the game's client area, or hides when the game is closed, minimised or the overlay is off.</summary>
     private void Follow()
     {
+        Place();
+        _events?.Watch();
+    }
+
+    private void Place()
+    {
         if (_game == IntPtr.Zero || !Win32.IsWindow(_game) || Win32.IsIconic(_game) || !GameWindow.Is(_game, GameTitle)) _game = GameWindow.Find(GameTitle);
         GameFound = _game != IntPtr.Zero;
         if (!GameFound || !Enabled || !Win32.GetClientRect(_game, out var rc) || rc.Right <= 0 || rc.Bottom <= 0)
@@ -241,7 +250,7 @@ public sealed class ElementOverlay : IDisposable
         var p = new Win32.POINT(); Win32.ClientToScreen(_game, ref p);
         if (_w != rc.Right || _h != rc.Bottom || _gx != p.X || _gy != p.Y) _lastVer = -1;   // the window moved or was resized: draw again
         _w = rc.Right; _h = rc.Bottom; _gx = p.X; _gy = p.Y;
-        Win32.SetWindowPos(_hwnd, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOACTIVATE | Win32.SWP_SHOWWINDOW | 0x0001 | 0x0002);
+        OverlayZ.Place(_hwnd, _game);
         _visible = true;
     }
 

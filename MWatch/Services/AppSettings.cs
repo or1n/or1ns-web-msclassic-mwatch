@@ -8,6 +8,8 @@ namespace MWatch.Services;
 public sealed class AppSettings
 {
     public string WindowTitle { get; set; } = "MapleStory";
+    /// <summary>The game program: empty for automatic (MapleStory Classic), else an exe name or the end of its path.</summary>
+    public string GameExe { get; set; } = "";
     public bool OverlayOn { get; set; } = true;
     public bool CloseToTray { get; set; } = true;
     /// <summary>HP, MP and EXP drawn over the game (from the Vitals web page).</summary>
