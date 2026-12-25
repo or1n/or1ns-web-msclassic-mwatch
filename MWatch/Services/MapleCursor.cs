@@ -13,7 +13,7 @@ public sealed partial class MapleCursor : IDisposable
     private sealed record Frame(IntPtr Cursor, int Ms);
     private readonly Dictionary<string, Frame[]> _states = [];
     private readonly List<(IntPtr Hwnd, Win32.SubclassProc Proc)> _hooked = [];
-    private readonly System.Threading.Timer _timer;
+    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _timer;
     private string _state = "point";
     private int _frame;
     private IntPtr _current;
@@ -40,7 +40,10 @@ public sealed partial class MapleCursor : IDisposable
         }
         catch (Exception ex) when (ex is IOException or JsonException or KeyNotFoundException or InvalidOperationException) { }
         _current = _states.TryGetValue("point", out var p) ? p[0].Cursor : IntPtr.Zero;
-        _timer = new System.Threading.Timer(_ => Advance(), null, Timeout.Infinite, Timeout.Infinite);
+        // a UI-thread timer: SetCursor only changes the cursor of the thread that calls it
+        _timer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _timer.IsRepeating = false;
+        _timer.Tick += (_, _) => Advance();
         HookAll();
     }
 
@@ -62,7 +65,8 @@ public sealed partial class MapleCursor : IDisposable
         var f = frames[_frame % frames.Length];
         _current = f.Cursor;
         if (Enabled && Over()) SetCursor(_current);
-        _timer.Change(frames.Length > 1 && f.Ms > 0 ? f.Ms : Timeout.Infinite, Timeout.Infinite);
+        _timer.Stop();
+        if (frames.Length > 1 && f.Ms > 0) { _timer.Interval = TimeSpan.FromMilliseconds(f.Ms); _timer.Start(); }
     }
     private void Advance() { _frame++; Show(); }
 
@@ -118,7 +122,7 @@ public sealed partial class MapleCursor : IDisposable
 
     public void Dispose()
     {
-        _timer.Dispose();
+        _timer.Stop();
         foreach (var (h, p) in _hooked) Win32.RemoveWindowSubclass(h, p, (UIntPtr)77);
         foreach (var f in _states.Values.SelectMany(x => x)) DestroyCursor(f.Cursor);
     }

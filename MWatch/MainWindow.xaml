@@ -35,7 +35,7 @@
                                 <StackPanel Spacing="10" Padding="0,0,12,0">
                                     <TextBlock Text="Settings" Style="{StaticResource SubtitleTextBlockStyle}" />
                                     <!-- connection and game window -->
-                                    <AutoSuggestBox x:Name="TitleBox" Header="Window title contains" Text="{x:Bind Vm.WindowTitle, Mode=TwoWay}" PlaceholderText="MapleStory"
+                                    <AutoSuggestBox x:Name="TitleBox" Header="Window title contains" Text="{x:Bind Vm.WindowTitle, Mode=OneWay}" LostFocus="TitleBox_LostFocus" PlaceholderText="MapleStory"
                                         QueryIcon="Refresh" TextChanged="TitleBox_TextChanged" QuerySubmitted="TitleBox_QuerySubmitted" GotFocus="TitleBox_GotFocus" MaxWidth="460" HorizontalAlignment="Left" />
                                     <ToggleSwitch Header="Show alerts over the game" IsOn="{x:Bind Vm.OverlayOn, Mode=TwoWay}" OnContent="On" OffContent="Off" />
                                     <HyperlinkButton NavigateUri="https://github.com/or1n/or1ns-web-apps/issues/new?labels=bug&amp;title=MWatch%3A%20" ToolTipService.ToolTip="Opens a new GitHub issue">
@@ -69,9 +69,11 @@
                     </InfoBar.ActionButton>
                 </InfoBar>
 
+                <InfoBar IsOpen="{x:Bind Vm.HasActionError, Mode=TwoWay}" Severity="Error" Title="That did not work" Message="{x:Bind Vm.ActionError, Mode=OneWay}" />
+
                 <InfoBar IsOpen="{x:Bind Vm.NeedsElevation, Mode=OneWay}" IsClosable="False" Severity="Warning"
                          Title="Your key presses are hidden from MWatch"
-                         Message="MapleStory runs as administrator, so Windows hides its key presses from programs that do not. Restart MWatch as administrator so it can see your start key. It still only reads the key; it never sends anything to the game.">
+                         Message="MapleStory runs as administrator, so Windows hides its key presses from programs that do not. Restart MWatch as administrator so it can see your start key. MWatch only reads your key; it sends a key press to the game only through the key sender, which is off unless you switch it on.">
                     <InfoBar.ActionButton>
                         <Button Style="{StaticResource MapleButton}" Content="Restart as administrator" Command="{x:Bind Vm.RestartElevatedCommand}" />
                     </InfoBar.ActionButton>
@@ -227,11 +229,10 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel Spacing="12">
                         <TextBlock Text="Training session" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Text="Maps, EXP per hour, drops and meso are recorded on the Sessions tab of the Maple Watch page. Reset starts the counters again from zero. Pause stops EXP, drops and time counting while you are away or repotting." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="Maps, EXP per hour and drops are recorded on the Sessions tab of the Maple Watch page. Reset starts the counters again from zero. Pause stops EXP, drops and time counting while you are away or repotting." TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <TextBlock Text="{x:Bind Vm.PauseStateText, Mode=OneWay}" FontWeight="SemiBold" />
                         <Button Command="{x:Bind Vm.TogglePauseCommand}"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE769;" FontSize="14" /><TextBlock Text="{x:Bind Vm.PauseButtonText, Mode=OneWay}" /></StackPanel></Button>
                         <Button Command="{x:Bind Vm.ResetSessionCommand}" Style="{StaticResource AccentButtonStyle}"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE72C;" FontSize="14" /><TextBlock Text="{x:Bind Vm.ResetButtonText, Mode=OneWay}" /></StackPanel></Button>
-                        <TextBlock Text="Meso: when the inventory is open on the shared game window, the meso shown is sent to the hub, which works out the gain since the last time." Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                         <TextBlock Text="{x:Bind Vm.SessionLog, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>

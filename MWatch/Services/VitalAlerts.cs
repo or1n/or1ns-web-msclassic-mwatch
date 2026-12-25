@@ -38,11 +38,21 @@ public sealed class VitalAlerts
 
     private static string Tag(string k) => k.ToUpperInvariant();
 
+    private long _liveAt;
+    /// <summary>No reading for a while: a held alert goes.</summary>
+    public void Expire(long now)
+    {
+        if (_liveAt == 0 || Freshness.Alive(_liveAt, now)) return;
+        _liveAt = 0; Reset();
+    }
+
     /// <summary>A new reading (raw JSON from the vitals stream).</summary>
     public void Push(string json)
     {
         var r = VitalsReading.Parse(json);
-        if (r is null || !r.Live) return;
+        if (r is null) return;
+        if (!r.Live) { _liveAt = 0; Reset(); return; }
+        _liveAt = Environment.TickCount64;
         Check("hp", r.Hp); Check("mp", r.Mp);
     }
 

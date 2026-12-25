@@ -6,9 +6,15 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace MWatch.Services;
+
+/// <summary>The one client for pictures and fonts from the hub.</summary>
+internal static class HubHttp { public static readonly HttpClient Client = new() { BaseAddress = HubClient.Base, Timeout = TimeSpan.FromSeconds(8) }; }
 /// <summary>The game's own HP, MP and EXP gauge pictures (the hub cuts them from the status bar: tools/hud/make-gauge-sprites.mjs): a 16 px frame that stretches in three slices over a 14 px fill cut at the percentage, any scale, sharp (SharpScale).</summary>
 internal static class GaugeSprites
 {
+    private static long _failedAt;
+    /// <summary>The hub is back: try again at once.</summary>
+    public static void Retry() { _failedAt = 0; Load(); }
     private sealed record Pair(Bitmap Frame, Bitmap Fill);
     private static Dictionary<string, Pair>? _all; private static bool _loading;
     private static Bitmap? _back; private static Bitmap? _badge; private static readonly Bitmap?[] _digits = new Bitmap?[10]; private static Bitmap? _panel; private static readonly Dictionary<string, Bitmap> _labels = new();
@@ -21,15 +27,6 @@ internal static class GaugeSprites
         int[] sx = { 0, 8, sw - 8 }, sWid = { 8, sw - 16, 8 }, sy = { 0, 8, sh - 8 }, sHei = { 8, sh - 16, 8 };
         float[] dx = { r.X, r.X + c, r.Right - c }, dWid = { c, mw, c }, dy = { r.Y, r.Y + c, r.Bottom - c }, dHei = { c, mh, c };
         for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) if (dWid[i] > 0 && dHei[j] > 0) SharpScale.Draw(g, _panel, new RectangleF(dx[i], dy[j], dWid[i], dHei[j]), new Rectangle(sx[i], sy[j], sWid[i], sHei[j]));
-    }
-
-    /// <summary>The panel inset by 1 k with ONE thin dark outline in the margin (as the game's UI and web drawPanel); nothing leaves r.</summary>
-    public static void DrawPanelOutlined(Graphics g, Rectangle r, int k)
-    {
-        DrawPanel(g, new Rectangle(r.X + k, r.Y + k, Math.Max(0, r.Width - 2 * k), Math.Max(0, r.Height - 2 * k)), k);
-        float d = 10 * k; var q = new RectangleF(r.X + k / 2f, r.Y + k / 2f, r.Width - k, r.Height - k); if (q.Width <= d || q.Height <= d) return;
-        using var path = new System.Drawing.Drawing2D.GraphicsPath(); path.AddArc(q.X, q.Y, d, d, 180, 90); path.AddArc(q.Right - d, q.Y, d, d, 270, 90); path.AddArc(q.Right - d, q.Bottom - d, d, d, 0, 90); path.AddArc(q.X, q.Bottom - d, d, d, 90, 90); path.CloseFigure();
-        var sm = g.SmoothingMode; g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; using var pen = new Pen(Color.FromArgb(20, 22, 26), k); g.DrawPath(pen, path); g.SmoothingMode = sm;
     }
 
     /// <summary>The status bar's "LV." plate with the level in its own digit font, left of the panel (same placement as the web overlay).</summary>
@@ -93,12 +90,12 @@ internal static class GaugeSprites
 
     public static void Load()
     {
-        if (_all is not null || _loading) return; _loading = true;
+        if (_all is not null || _loading || (_failedAt != 0 && Environment.TickCount64 - _failedAt < 15_000)) return; _loading = true;
         _ = Task.Run(async () =>
         {
             try
             {
-                using var http = new HttpClient { BaseAddress = HubClient.Base, Timeout = TimeSpan.FromSeconds(5) }; var all = new Dictionary<string, Pair>();
+                var http = HubHttp.Client; var all = new Dictionary<string, Pair>();
                 foreach (var kind in new[] { "hp", "mp", "exp" })
                 {
                     async Task<Bitmap> Get(string name) { var bytes = await http.GetByteArrayAsync($"data/sprites/hud/gauge/{name}-{kind}.png").ConfigureAwait(false); using var ms = new MemoryStream(bytes); using var tmp = System.Drawing.Image.FromStream(ms); return new Bitmap(tmp); }
@@ -113,7 +110,7 @@ internal static class GaugeSprites
                 _all = all;
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or ArgumentException) { }
-            finally { _loading = false; }
+            finally { _loading = false; _failedAt = Ready ? 0 : Environment.TickCount64; }
         });
     }
 
@@ -143,6 +140,9 @@ internal enum FontTint { Flat, Multiply, Ink }
 /// <summary>The game's own number fonts (the hub keeps the glyph pictures it extracted): digits drawn pixel for pixel, whole-number scale, no smoothing.</summary>
 internal static class GameFonts
 {
+    private static long _failedAt;
+    /// <summary>The hub is back: try again at once.</summary>
+    public static void Retry() { _failedAt = 0; Load(); }
     private sealed record Glyph(string Ch, int W, int H, int Oy, int AtlasX);
     private sealed record Font(int Height, Bitmap Atlas, Dictionary<string, Glyph> Glyphs);
     private static Dictionary<string, Font>? _fonts; private static bool _loading;
@@ -150,12 +150,12 @@ internal static class GameFonts
     public static bool Ready => _fonts is not null;
     public static void Load()
     {
-        if (_fonts is not null || _loading) return; _loading = true;
+        if (_fonts is not null || _loading || (_failedAt != 0 && Environment.TickCount64 - _failedAt < 15_000)) return; _loading = true;
         _ = Task.Run(async () =>
         {
             try
             {
-                using var http = new HttpClient { BaseAddress = HubClient.Base, Timeout = TimeSpan.FromSeconds(5) };
+                var http = HubHttp.Client;
                 using var doc = JsonDocument.Parse(await http.GetStringAsync("data/game/vitals-fonts.json").ConfigureAwait(false)); var fonts = new Dictionary<string, Font>();
                 foreach (var f in doc.RootElement.GetProperty("fonts").EnumerateObject())
                 {
@@ -168,7 +168,7 @@ internal static class GameFonts
                 _fonts = fonts;
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or ArgumentException) { }
-            finally { _loading = false; }
+            finally { _loading = false; _failedAt = Ready ? 0 : Environment.TickCount64; }
         });
     }
 

@@ -34,8 +34,6 @@ public sealed class HubClient : IAsyncDisposable
     /// <summary>The HP/MP alert config the web app saved (raw JSON).</summary>
     public event Action<string>? HpMp;
     public event Action<string>? HotkeysChanged;
-    /// <summary>The page saw the inventory open with this much meso.</summary>
-    public event Action<double>? Meso;
     /// <summary>The hub says the training session is paused (true) or running (false).</summary>
     public event Action<bool>? SessionPaused;
 
@@ -108,6 +106,7 @@ public sealed class HubClient : IAsyncDisposable
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex) when (ex is HttpRequestException or IOException or OperationCanceledException) { }
+            catch (Exception ex) { Log($"event stream: {ex.GetType().Name}: {ex.Message}"); }   // whatever it was, connect again
             SetConnected(false);
             try { await Task.Delay(1000, ct).ConfigureAwait(false); } catch (OperationCanceledException) { return; }
         }
@@ -116,7 +115,22 @@ public sealed class HubClient : IAsyncDisposable
     private void SetConnected(bool on)
     {
         if (IsConnected == on) return;
-        IsConnected = on; Connected?.Invoke(on);
+        IsConnected = on;
+        try { Connected?.Invoke(on); }
+        catch (Exception ex) { Log($"connect handler: {ex.GetType().Name}: {ex.Message}"); }
+    }
+
+    private int _logged;
+    /// <summary>The first errors of a run go to %LOCALAPPDATA%\MWatch\errors.log.</summary>
+    private void Log(string text)
+    {
+        if (Interlocked.Increment(ref _logged) > 50) return;
+        try
+        {
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MWatch"); Directory.CreateDirectory(dir);
+            File.AppendAllText(Path.Combine(dir, "errors.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {text}{Environment.NewLine}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private void Dispatch(string ev, string data)
@@ -136,12 +150,11 @@ public sealed class HubClient : IAsyncDisposable
                 case "sound": Sound?.Invoke(data); break;
                 case "hpmp": HpMp?.Invoke(data); break;
                 case "hotkeys": HotkeysChanged?.Invoke(data); break;
-                case "inventory": { using var jd = JsonDocument.Parse(data); if (jd.RootElement.TryGetProperty("meso", out var mv) && mv.ValueKind == JsonValueKind.Number) Meso?.Invoke(mv.GetDouble()); break; }
                 case "sendkey": if (JsonSerializer.Deserialize(data, Json.Default.KeyRequest) is { } kr) KeyAsked?.Invoke(kr); break;
                 case "live": if (JsonSerializer.Deserialize(data, Json.Default.LivePreview) is { } lv) Live?.Invoke(lv); break;
             }
         }
-        catch (JsonException) { /* a malformed event is skipped */ }
+        catch (Exception ex) { Log($"event {ev} skipped: {ex.GetType().Name}: {ex.Message}"); }   // one bad event never ends the stream
     }
 
     /// <summary>The hub's local write token (file written by the hub in the user data folder); empty when it is not there yet.</summary>
@@ -149,18 +162,11 @@ public sealed class HubClient : IAsyncDisposable
     {
         try
         {
-            var root = Environment.GetEnvironmentVariable("MSC_DATA_ROOT");
-            foreach (var f in root is { Length: > 0 } ? new[] { Path.Combine(root, "write-token") } : TokenCandidates()) if (File.Exists(f)) return File.ReadAllText(f).Trim();
+            foreach (var file in TokenPaths.Candidates(Environment.GetEnvironmentVariable("MSC_DATA_ROOT"), AppContext.BaseDirectory))
+                if (File.Exists(file)) return File.ReadAllText(file).Trim();
         }
-        catch (IOException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
         return "";
-    }
-
-    private static IEnumerable<string> TokenCandidates()
-    {
-        // default data root: the "userdata" folder next to the web-apps folder; walk up from the program to find it
-        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
-            yield return Path.Combine(d.FullName, "userdata", "write-token");
     }
 
     public async Task<bool> PostAsync(string path, string json)

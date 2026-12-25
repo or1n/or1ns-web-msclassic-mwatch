@@ -18,6 +18,18 @@ public sealed class ElementEngine
     /// <summary>Counts every change of the readings or the document: a drawer redraws a still element only when this moved.</summary>
     public int Version { get; private set; }
     public void Touch() => Version++;
+    /// <summary>No live readings (hub gone or page silent): nothing is shown except a test fire.</summary>
+    public bool Hidden { get; set; }
+    /// <summary>The owner's two overlay switches: an element it refuses is not evaluated (no drawing, no chime).</summary>
+    public Func<Element, bool>? Shown { get; set; }
+
+    /// <summary>Forgets the trigger state of the chosen elements, so an alert raised on old readings does not stay up.</summary>
+    public void Forget(Func<Element, bool> which)
+    {
+        if (Doc is null) return;
+        for (int i = 0; i < Doc.Elements.Length; i++) if (which(Doc.Elements[i])) { _st[i] = default; _was[i] = false; _finishFrom[i] = 0; }
+        Version++;
+    }
 
     /// <summary>An alert with "sound" on appeared, or its repeat time passed: at most one chime per evaluation.</summary>
     public event Action? Chime;
@@ -90,16 +102,16 @@ public sealed class ElementEngine
         for (int i = 0; i < d.Elements.Length && n < show.Length; i++)
         {
             var e = d.Elements[i]; bool on = false;
-            if (!_off[i] && e.On)
+            if (!_off[i] && e.On && (Shown?.Invoke(e) ?? true))
             {
-                on = e.IsAlert ? Triggers.Evaluate(_trig[i], R, now, ref _st[i]) : true;
+                if (!Hidden) on = e.IsAlert ? Triggers.Evaluate(_trig[i], R, now, ref _st[i]) : true;
                 if (!on && now < _forceUntil[i]) on = true;
             }
             if (on && !_was[i]) { _activeSince[i] = now; _finishFrom[i] = 0; }
             if (!on && _was[i]) _finishFrom[i] = now;
             if (on && e.IsAlert && e.RepeatSound && e.Trigger?.Source != "buff" && (!_was[i] || (e.RepeatMs > 0 && now - _chimed[i] >= e.RepeatMs))) { _chimed[i] = now; chime = true; }
             _was[i] = on;
-            bool leaving = !on && _finishFrom[i] != 0 && e.Fx.Anim.FinishKind != "none" && now - _finishFrom[i] < e.Fx.Anim.FinishMs;
+            bool leaving = !on && !Hidden && _finishFrom[i] != 0 && e.Fx.Anim.FinishKind != "none" && now - _finishFrom[i] < e.Fx.Anim.FinishMs;
             if (on || leaving) show[n++] = i;
         }
         if (chime) Chime?.Invoke();

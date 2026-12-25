@@ -5,9 +5,15 @@ namespace MWatch.Aura;
 /// <summary>
 /// Turns what MWatch already receives over the hub stream (page state: buffs; vitals: HP, MP, EXP, level, map; session: paused or running) into
 /// <see cref="Readings"/> for the triggers. Writes under the engine's gate; each call is a handful of array stores (besides the parse of the vitals JSON).
+/// Readings expire: after <see cref="Freshness.MaxAgeMs"/> without a push, on "not sharing" and on a lost hub they are forgotten and their alerts go.
 /// </summary>
-public sealed class ElementFeed(ElementEngine engine)
+public sealed class ElementFeed
 {
+    private readonly ElementEngine _engine;
+    private long _stateAt, _vitalsLiveAt;
+
+    public ElementFeed(ElementEngine engine) { _engine = engine; engine.Hidden = true; }
+
     /// <summary>The page's buffs as last reported (names, keys, pictures for {buff}, {key} and the icon).</summary>
     public volatile BuffInfo[] Buffs = [];
     public volatile VitalsReading? Vitals;
@@ -15,31 +21,37 @@ public sealed class ElementFeed(ElementEngine engine)
     public long VitalsAt;
     /// <summary>The page index of the buff that went from up to gone most recently (for an "any buff ends" aura), -1 when none.</summary>
     public int LastLost { get; private set; } = -1;
+    /// <summary>When the page's last buff list arrived (Environment.TickCount64).</summary>
+    public long ReceivedAt;
 
     /// <summary>Buff "up" is the page's status class "on"; the seconds left come from its text ("~12 s", "~3 min").</summary>
-    public void OnState(PageState s)
+    public void OnState(PageState s) => OnState(s, Environment.TickCount64);
+
+    public void OnState(PageState s, long now)
     {
         var list = s.Buffs ?? [];
-        Buffs = [.. list]; ReceivedAt = Environment.TickCount64;
-        lock (engine.Gate)
+        lock (_engine.Gate)
         {
-            var r = engine.R; int n = Math.Min(list.Count, Readings.MaxBuffs);
+            ReceivedAt = now;
+            if (!s.Sharing || s.At == 0) { DropBuffs(); Update(); return; }   // At 0: the hub replays the saved list, no page is open
+            Buffs = [.. list]; _stateAt = now;
+            var r = _engine.R; int n = Math.Min(list.Count, Readings.MaxBuffs); bool changed = n != r.BuffCount || r.HasBuffs != (s.Buffs is not null) || _engine.Hidden;
             for (int k = 0; k < n; k++)
             {
-                var b = list[k]; bool on = b.Cls == "on";
+                var b = list[k]; bool on = b.Cls == "on"; double rem = on ? SecsLeft(b, 0) : double.NaN;
                 if (k < r.BuffCount && r.BuffId[k] == b.I && r.BuffOn[k] && !on) LastLost = b.I;
-                r.BuffId[k] = b.I; r.BuffOn[k] = on; r.BuffRem[k] = on ? SecsLeft(b, 0) : double.NaN;
+                changed |= r.BuffId[k] != b.I || r.BuffOn[k] != on || !r.BuffRem[k].Equals(rem);
+                r.BuffId[k] = b.I; r.BuffOn[k] = on; r.BuffRem[k] = rem;
             }
-            r.BuffCount = n; r.HasBuffs = s.Sharing && s.Buffs is not null;
-            engine.Touch();
+            r.BuffCount = n; r.HasBuffs = s.Buffs is not null;
+            _engine.Hidden = false;
+            if (changed) _engine.Touch();
         }
     }
 
-    /// <summary>"~12 s" gives 12, "~3 min" gives 180, anything else NaN. No allocation.</summary>
-    /// <summary>When the page's last buff list arrived (Environment.TickCount64).</summary>
-    public long ReceivedAt;
     /// <summary>Seconds left: the page's own number counted down since it arrived; its status words when it sends none.</summary>
     public static double SecsLeft(BuffInfo b, double sinceMs) => b.Left is { } l ? Math.Max(0, l - sinceMs / 1000) : SecsLeft(b.Status);
+    /// <summary>"~12 s" gives 12, "~3 min" gives 180, anything else NaN. No allocation.</summary>
     public static double SecsLeft(string? status)
     {
         if (string.IsNullOrEmpty(status)) return double.NaN;
@@ -53,30 +65,73 @@ public sealed class ElementFeed(ElementEngine engine)
         return j < s.Length && s[j] == 's' ? v : double.NaN;
     }
 
-    public void OnVitals(string json)
+    public void OnVitals(string json) => OnVitals(json, Environment.TickCount64);
+
+    public void OnVitals(string json, long now)
     {
         var v = VitalsReading.Parse(json);
         if (v is null) return;
-        Vitals = v.Live ? v : null; VitalsAt = Environment.TickCount64;
-        lock (engine.Gate)
+        lock (_engine.Gate)
         {
-            var r = engine.R; bool live = v.Live;
-            r.HpPct = live && v.Hp is { } h ? h.Pct : double.NaN;
-            r.MpPct = live && v.Mp is { } m ? m.Pct : double.NaN;
-            r.ExpPct = live && v.ExpPct is { } e ? e : double.NaN;
-            r.ExpPerHour = live && v.PerHour is { } ph ? ph : double.NaN;
-            r.ExpLevel = live && v.Level is { } lv ? lv : double.NaN;
-            r.ExpTtlSecs = live && v.EtaMs is { } eta ? eta / 1000 : double.NaN;
-            r.ExpLeft = live && v.Remaining is { } left ? left : double.NaN;
-            if (live && v.Map is { Length: > 0 } map) r.SetMap(map);
+            if (!v.Live) { DropVitals(); Update(); return; }
+            var before = Vitals; Vitals = v; VitalsAt = now; _vitalsLiveAt = now;
+            var r = _engine.R; var session = r.Session; var map = r.Map;
+            r.HpPct = v.Hp is { } h ? h.Pct : double.NaN;
+            r.MpPct = v.Mp is { } m ? m.Pct : double.NaN;
+            r.ExpPct = v.ExpPct is { } e ? e : double.NaN;
+            r.ExpPerHour = v.PerHour is { } ph ? ph : double.NaN;
+            r.ExpLevel = v.Level is { } lv ? lv : double.NaN;
+            r.ExpTtlSecs = v.EtaMs is { } eta ? eta / 1000 : double.NaN;
+            r.ExpLeft = v.Remaining is { } left ? left : double.NaN;
+            if (v.Map is { Length: > 0 } named) r.SetMap(named);
             if (v.SessionStateText is { } ss) r.Session = ss switch { "running" => SessionState.Running, "paused" => SessionState.Paused, "stopped" => SessionState.Stopped, _ => r.Session };
-            else if (live && r.Session == SessionState.None) r.Session = SessionState.Running;
-            engine.Touch();
+            else if (r.Session == SessionState.None) r.Session = SessionState.Running;
+            bool changed = _engine.Hidden || session != r.Session || map != r.Map || before is null || before with { AgeMs = v.AgeMs } != v;
+            _engine.Hidden = false;
+            if (changed) _engine.Touch();
         }
     }
 
     public void SetSession(bool paused)
     {
-        lock (engine.Gate) { engine.R.Session = paused ? SessionState.Paused : SessionState.Running; engine.Touch(); }
+        lock (_engine.Gate) { _engine.R.Session = paused ? SessionState.Paused : SessionState.Running; _engine.Touch(); }
+    }
+
+    /// <summary>Called by the overlay's timer: readings older than the limit are dropped.</summary>
+    public void Expire(long now)
+    {
+        lock (_engine.Gate)
+        {
+            bool drop = false;
+            if (_stateAt != 0 && !Freshness.Alive(_stateAt, now)) { DropBuffs(); drop = true; }
+            if (_vitalsLiveAt != 0 && !Freshness.Alive(_vitalsLiveAt, now)) { DropVitals(); drop = true; }
+            if (drop) Update();
+        }
+    }
+
+    /// <summary>The hub is gone: nothing it sent is true any more.</summary>
+    public void Disconnect()
+    {
+        lock (_engine.Gate) { DropBuffs(); DropVitals(); Update(); }
+    }
+
+    // the three below are called under the engine's gate
+    private void DropBuffs()
+    {
+        if (_stateAt == 0) return;
+        _stateAt = 0; Buffs = []; LastLost = -1; _engine.R.BuffCount = 0; _engine.R.HasBuffs = false;
+        _engine.Forget(e => e.IsAlert && e.Trigger?.Source == "buff");
+    }
+    private void DropVitals()
+    {
+        if (_vitalsLiveAt == 0) return;
+        _vitalsLiveAt = 0; Vitals = null; var r = _engine.R;
+        r.HpPct = r.MpPct = r.ExpPct = r.ExpPerHour = r.ExpLevel = r.ExpTtlSecs = r.ExpLeft = double.NaN;
+        _engine.Forget(e => e.IsAlert && e.Trigger?.Source is "hp" or "mp" or "exp");
+    }
+    private void Update()
+    {
+        if (_stateAt == 0 && _vitalsLiveAt == 0) { _engine.Forget(_ => true); _engine.Hidden = true; }
+        _engine.Touch();
     }
 }

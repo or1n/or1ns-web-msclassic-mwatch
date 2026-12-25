@@ -54,7 +54,6 @@ public sealed partial class MainWindow : Window
         Activated += (_, _) =>
         {
             if (sized) return; sized = true;
-            Relayout(1000);
             FitWindow(true);
             StartCursor(_dpi);
         };
@@ -98,21 +97,6 @@ public sealed partial class MainWindow : Window
     }
 
     private void ThemeButton_Click(object sender, RoutedEventArgs e) => Vm.ToggleTheme();
-
-    /// <summary>Status cards: four across on a wide window, two by two on a narrow one.</summary>
-    private void Relayout(double width)
-    {
-        bool narrow = width < 860;
-        StatusGrid.ColumnDefinitions.Clear(); StatusGrid.RowDefinitions.Clear();
-        int cols = narrow ? 2 : 4;
-        for (int c = 0; c < cols; c++) StatusGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (int r = 0; r < 4 / cols; r++) StatusGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        for (int k = 0; k < StatusGrid.Children.Count; k++)
-        {
-            var el = (FrameworkElement)StatusGrid.Children[k];
-            Grid.SetColumn(el, k % cols); Grid.SetRow(el, k / cols);
-        }
-    }
 
     // ---- the MapleStory cursor: hover on something clickable, press, drag a slider, scroll ----
     private MapleCursor? _cursor;
@@ -213,9 +197,11 @@ public sealed partial class MainWindow : Window
     }
     private void TitleBox_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
+        // applied on submit (or when the box is left), not on every keystroke
         if (args.ChosenSuggestion is string s) Vm.WindowTitle = s;
-        else Suggest("");
+        else { Vm.WindowTitle = sender.Text; Suggest(""); }
     }
+    private void TitleBox_LostFocus(object sender, RoutedEventArgs e) { if (sender is AutoSuggestBox box) Vm.WindowTitle = box.Text; }
     private void Suggest(string filter)
     {
         var own = Title;

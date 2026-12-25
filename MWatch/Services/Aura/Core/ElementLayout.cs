@@ -99,11 +99,12 @@ public static class ElementLayout
             if (g is null || !g.Merged) { var (x, y) = PlaceBox(l.W, l.H, e.Place, W, H); outp[e.Id] = Put(l, x, y); Alone(e, W, H, buffCount, outp); continue; }
             if (!done.Add(g.Id)) continue;
             var mem = lay.Where(m => m.e.Group == g.Id).ToList(); double gap = g.Gap / 100 * H; int n = mem.Count;
-            int cols = g.Flow == "grid" ? (int)Math.Ceiling(n / (double)Math.Max(1, g.Rows)) : g.Flow == "column" ? 1 : n, rowsN = (int)Math.Ceiling(n / (double)cols);
+            int perCol = Math.Clamp(g.Rows, 1, Math.Max(1, n));   // a grid fills column by column, at most Rows high
+            int rowsN = g.Flow == "grid" ? perCol : g.Flow == "column" ? n : 1, cols = g.Flow == "grid" ? (int)Math.Ceiling(n / (double)perCol) : g.Flow == "column" ? 1 : n;
             var cw = new double[cols]; var rh = new double[rowsN]; var pos = new (int C, int R)[n];
             for (int i = 0; i < n; i++)
             {
-                int c = g.Flow == "grid" ? i / g.Rows : g.Flow == "column" ? 0 : i, r = g.Flow == "grid" ? i % g.Rows : g.Flow == "column" ? i : 0;
+                int c = g.Flow == "grid" ? i / perCol : g.Flow == "column" ? 0 : i, r = g.Flow == "grid" ? i % perCol : g.Flow == "column" ? i : 0;
                 cw[c] = Math.Max(cw[c], mem[i].l.W); rh[r] = Math.Max(rh[r], mem[i].l.H); pos[i] = (c, r);
             }
             double Off(double[] a, int i) { double s = 0; for (int q = 0; q < i; q++) s += a[q] + gap; return s; }

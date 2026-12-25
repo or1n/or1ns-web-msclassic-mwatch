@@ -21,7 +21,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**;dist/**</DefaultItemExcludes>
-    <Version>2.0.3</Version>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSION').Trim())</Version>
     <Company>or1n</Company>
     <Product>MWatch</Product>
     <AnalysisLevel>latest-recommended</AnalysisLevel>

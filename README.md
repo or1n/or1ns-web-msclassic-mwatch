@@ -61,6 +61,7 @@ Needs Windows 10 (2004 or newer) or 11 and the .NET 10 SDK. It installs to `%LOC
 
 - The screen is captured by the web page from the window you choose to share (Windows screen capture, with your consent).
 - MWatch never opens, reads or writes the game process, never hooks it and never sends clicks. The only input it can send is the opt-in key sender below.
+- The game window is the visible window of the `MapleStory` process whose title contains the text in the settings; a browser tab with that word does not count.
 - The start key comes from **Raw Input**: Windows gives MWatch a copy of your own key presses. The game receives them unchanged.
 - Alerts are drawn in MWatch's own see-through, click-through window that never takes focus.
 - It talks only to the local hub on 127.0.0.1:8770.

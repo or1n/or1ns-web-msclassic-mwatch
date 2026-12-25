@@ -10,6 +10,15 @@ $log = Join-Path $here "dist-build.log"
 "Building MWatch..."
 dotnet publish "$here\MWatch.csproj" -c Release -r win-x64 -p:Platform=x64 -o $out *> $log
 if ($LASTEXITCODE -ne 0) { Get-Content $log | Select-String ": error " | Select-Object -First 10; throw "build failed, see $log" }
+# The installed app cannot find the hub's data folder by itself: leave its path (never the token) beside the program.
+$repo = (Resolve-Path (Join-Path $here "..\..\..\..")).Path
+$data = $env:MSC_DATA_ROOT
+if (-not $data) {
+    $conf = Join-Path $repo "shared\storage.json"
+    if (Test-Path $conf) { $data = (Get-Content $conf -Raw | ConvertFrom-Json).local.root }
+}
+if (-not $data) { $data = Join-Path (Split-Path $repo -Parent) "userdata" }
+Set-Content (Join-Path $out "data-root.txt") $data -Encoding utf8
 if ($BuildOnly) { "Built: $out\MWatch.exe"; return }
 $dest = Join-Path $env:LOCALAPPDATA "Programs\MWatch"
 Get-Process MWatch -ErrorAction SilentlyContinue | Where-Object { -not $_.Path -or $_.Path -like "$dest*" } | Stop-Process -Force

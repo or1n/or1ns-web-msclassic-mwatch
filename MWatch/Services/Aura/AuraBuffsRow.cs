@@ -47,8 +47,14 @@ internal static class AuraBuffsRow
             if (im is not null) g.DrawImage(im, item && im.Width <= 32 && im.Height <= 32 ? new Rectangle((32 - im.Width) / 2, (32 - im.Height) / 2, im.Width, im.Height) : all);
             if (shade is { } k && Pic($"/data/sprites/ui/SkillIcon/CoolTime/{k}.png") is { } grey) g.DrawImage(grey, all);
         }
-        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) { var c = bmp.GetPixel(x, y); if (c.A > 0) bmp.SetPixel(x, y, Color.FromArgb((int)(c.A * SlotAlpha), c)); }
-        return bmp;
+        var faded = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        using (bmp) using (var fg = Graphics.FromImage(faded))
+        {
+            using var ia = new System.Drawing.Imaging.ImageAttributes(); ia.SetColorMatrix(new System.Drawing.Imaging.ColorMatrix { Matrix33 = SlotAlpha });
+            fg.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor; fg.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            fg.DrawImage(bmp, new Rectangle(0, 0, 32, 32), 0, 0, 32, 32, GraphicsUnit.Pixel, ia);
+        }
+        return faded;
     }
 
     /// <summary>The buffs row of a panel at (x, y): size, spacing and padding from <paramref name="r"/>, buff slot and background from the look.</summary>

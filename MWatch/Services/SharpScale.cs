@@ -4,6 +4,9 @@ using System.Drawing.Drawing2D;
 
 namespace MWatch.Services;
 
+/// <summary>GDI+ pictures are shared by the three overlay threads and may not be used by two at once: each draws its frame under this lock.</summary>
+internal static class DrawLock { public static readonly object Gate = new(); }
+
 /// <summary>
 /// One way every overlay draws game pictures (icons, key caps, gauge parts, number glyphs) at ANY scale, sharp.
 /// A whole-number factor is drawn with nearest-neighbour: hard pixels, like the game. Any other factor (133 %, 351 %) is drawn "sharp-bilinear":

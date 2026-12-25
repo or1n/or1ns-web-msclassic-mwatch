@@ -7,11 +7,18 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <InvariantGlobalization>true</InvariantGlobalization>
     <RootNamespace>MWatch.Tests</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\MWatch\Services\Aura\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
     <Compile Include="..\MWatch\Services\VitalsReading.cs" Link="Core\VitalsReading.cs" />
+    <Compile Include="..\MWatch\Services\Logic\Rules.cs" Link="Core\Rules.cs" />
+    <Compile Include="..\MWatch\Services\Models.cs" Link="Core\Models.cs" />
+    <Compile Include="..\MWatch\Services\AlertLinkedLayout.cs" Link="Core\AlertLinkedLayout.cs" />
+    <Compile Include="..\MWatch\Services\Aura\ElementFeed.cs" Link="Core\ElementFeed.cs" />
+    <Compile Include="..\MWatch\Services\Hotkeys.cs" Link="Core\Hotkeys.cs" />
+    <Compile Include="..\MWatch\Services\Win32.cs" Link="Core\Win32.cs" />
   </ItemGroup>
 </Project>

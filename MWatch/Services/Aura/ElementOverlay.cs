@@ -25,7 +25,6 @@ public sealed class ElementOverlay : IDisposable
     private readonly int[] _act = new int[ElementDoc.MaxElements];
     private readonly ElementDraw?[] _pool = new ElementDraw?[ElementDoc.MaxElements];
     private Bitmap? _bmp, _layer;
-    private Rectangle _bmpRegion;
     private readonly TextValues _vals = new();
 
     public ElementEngine Engine { get; } = new();
@@ -59,6 +58,11 @@ public sealed class ElementOverlay : IDisposable
     /// <summary>Shows the aura for 6 seconds whatever its trigger says.</summary>
     public void TestFire(string id) { lock (Engine.Gate) Engine.Force(id, Environment.TickCount64, 6000); }
     public void ResetGame() => _game = IntPtr.Zero;
+    /// <summary>Vitals panels follow one switch, alerts the other.</summary>
+    public void Switches(bool alerts, bool vitals)
+    {
+        lock (Engine.Gate) { Engine.Shown = e => ElementSwitches.Shown(e, alerts, vitals); Engine.Touch(); }
+    }
 
     private void Run()
     {
@@ -86,10 +90,16 @@ public sealed class ElementOverlay : IDisposable
 
     private void Tick()
     {
+        Feed.Expire(Environment.TickCount64);
+        // one lock for the document, the evaluation and the frame: a new document cannot change the indexes half way
+        lock (Engine.Gate) lock (DrawLock.Gate) Render();
+    }
+
+    private void Render()
+    {
         var doc = Engine.Doc;
         if (!_visible || !Enabled || doc is null || _w <= 0 || _h <= 0) { if (_drawn) Clear(); _lastVer = -1; return; }
-        long now = Environment.TickCount64; int n, ver;
-        lock (Engine.Gate) { n = Engine.Evaluate(now, _act); ver = Engine.Version; }
+        long now = Environment.TickCount64; int n = Engine.Evaluate(now, _act), ver = Engine.Version;
         ulong mask = 0; bool anim = false;
         for (int k = 0; k < n; k++) { mask |= 1UL << _act[k]; var f = doc.Elements[_act[k]].Fx.Anim; anim |= f.MainKind != "none" || f.StartMs > 0 && f.StartKind != "none" && Engine.ElapsedMs(_act[k], now) < f.StartMs || Engine.FinishAt(_act[k]) is not null; }
         if (n == 0) { if (_drawn) Clear(); _lastMask = 0; _lastVer = ver; return; }
@@ -137,7 +147,7 @@ public sealed class ElementOverlay : IDisposable
     private List<BuffInfo> Ended(Element e, int i, BuffInfo[] list)
     {
         if (!e.IsAlert || e.Trigger is not { BuffId: < 0 } t || t.Source is "hp" or "mp" or "exp") return [];
-        long seen; lock (Engine.Gate) seen = Engine.SeenBuffs(i);
+        long seen = Engine.SeenBuffs(i);
         return [.. list.Where(b => AlertStack.IsLost(seen, b.I, b.Cls == "on", b.Status, t.Secs, SecsLeftOrNaN(b))).Take(8)];
     }
 
@@ -221,7 +231,7 @@ public sealed class ElementOverlay : IDisposable
     /// <summary>Sits exactly on the game's client area, or hides when the game is closed, minimised or the overlay is off.</summary>
     private void Follow()
     {
-        if (_game == IntPtr.Zero || !Win32.IsWindow(_game) || Win32.IsIconic(_game)) _game = Win32.FindWindowByTitle(GameTitle);
+        if (_game == IntPtr.Zero || !Win32.IsWindow(_game) || Win32.IsIconic(_game) || !GameWindow.Is(_game, GameTitle)) _game = GameWindow.Find(GameTitle);
         GameFound = _game != IntPtr.Zero;
         if (!GameFound || !Enabled || !Win32.GetClientRect(_game, out var rc) || rc.Right <= 0 || rc.Bottom <= 0)
         {
@@ -229,6 +239,7 @@ public sealed class ElementOverlay : IDisposable
             return;
         }
         var p = new Win32.POINT(); Win32.ClientToScreen(_game, ref p);
+        if (_w != rc.Right || _h != rc.Bottom || _gx != p.X || _gy != p.Y) _lastVer = -1;   // the window moved or was resized: draw again
         _w = rc.Right; _h = rc.Bottom; _gx = p.X; _gy = p.Y;
         Win32.SetWindowPos(_hwnd, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOACTIVATE | Win32.SWP_SHOWWINDOW | 0x0001 | 0x0002);
         _visible = true;

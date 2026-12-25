@@ -58,11 +58,11 @@ public sealed class Hotkeys
         public override string ToString() => string.Join("+", new[] { Ctrl ? "Ctrl" : null, Shift ? "Shift" : null, Alt ? "Alt" : null, KeyName(Vk) }.Where(x => x is not null));
 
         /// <summary>True while exactly these modifiers and the key are held (an extra Ctrl, Shift or Alt does not count).</summary>
-        public bool IsDown()
-        {
-            static bool Dn(int vk) => (Win32.GetAsyncKeyState(vk) & 0x8000) != 0;
-            return Dn(Vk) && Dn(0x11) == Ctrl && Dn(0x10) == Shift && Dn(0x12) == Alt;
-        }
+        public bool IsDown() => IsDown(static vk => (Win32.GetAsyncKeyState(vk) & 0x8000) != 0);
+
+        /// <summary>With Ctrl held, Windows reports the Pause key as VK_CANCEL (0x03) instead of VK_PAUSE (0x13).</summary>
+        public bool IsDown(Func<int, bool> down) =>
+            (down(Vk) || (Ctrl && Vk == 0x13 && down(0x03))) && down(0x11) == Ctrl && down(0x10) == Shift && down(0x12) == Alt;
         private static int KeyVk(string k)
         {
             if (k.Length == 1) { char c = char.ToUpperInvariant(k[0]); if (c is >= 'A' and <= 'Z' or >= '0' and <= '9') return c; }

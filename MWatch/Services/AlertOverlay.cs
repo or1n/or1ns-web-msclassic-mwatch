@@ -52,7 +52,6 @@ public sealed class AlertOverlay : IDisposable
         var seq = Interlocked.Increment(ref _showSeq);
         // the alert goes up at once; a picture not downloaded yet is fetched beside it and drawn when it arrives (no waiting on the network)
         var img = Icons.Cached(icon, out var known);
-        if (!known) _ = Task.Run(() => { var got = Icons.Get(icon); lock (_showLock) if (_showDone == seq) _icon = got; });
         lock (_showLock)
         {
             if (seq < _showDone) return;
@@ -62,6 +61,8 @@ public sealed class AlertOverlay : IDisposable
             _buff = !string.IsNullOrEmpty(buff) ? buff : text.StartsWith("Recast ", StringComparison.Ordinal) ? text[7..] : text;
             _icon = img;
         }
+        // started after the number is taken, so a picture that arrives at once is not dropped
+        if (!known) _ = Task.Run(() => { var got = Icons.Get(icon); lock (_showLock) if (_showDone == seq) _icon = got; });
         if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, WM_SHOW, 0, 0);
     }
     private volatile System.Drawing.Image? _icon, _liveIcon;
@@ -83,7 +84,6 @@ public sealed class AlertOverlay : IDisposable
     {
         var seq = Interlocked.Increment(ref _liveSeq);
         var img = Icons.Cached(p.Icon, out var known);
-        if (!known) _ = Task.Run(() => { var got = Icons.Get(p.Icon); lock (_liveLock) if (_liveDone == seq) _liveIcon = got; if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, WM_LIVE, 0, 0); });
         lock (_liveLock)
         {
             if (seq < _liveDone) return;
@@ -93,6 +93,7 @@ public sealed class AlertOverlay : IDisposable
             if (!string.IsNullOrEmpty(p.Key)) _liveKey = p.Key;
             _liveIcon = img;
         }
+        if (!known) _ = Task.Run(() => { var got = Icons.Get(p.Icon); lock (_liveLock) if (_liveDone == seq) _liveIcon = got; if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, WM_LIVE, 0, 0); });
         if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, WM_LIVE, 0, 0);
     }
 
@@ -109,6 +110,13 @@ public sealed class AlertOverlay : IDisposable
     }
 
     private IntPtr WndProc(IntPtr h, uint msg, IntPtr w, IntPtr l)
+    {
+        // an exception leaving a window procedure ends the process: a failed frame is skipped and drawn again
+        try { return Handle(h, msg, w, l); }
+        catch (Exception ex) when (ex is ArgumentException or ExternalException or InvalidOperationException or OutOfMemoryException) { return 0; }
+    }
+
+    private IntPtr Handle(IntPtr h, uint msg, IntPtr w, IntPtr l)
     {
         switch (msg)
         {
@@ -134,7 +142,9 @@ public sealed class AlertOverlay : IDisposable
     }
 
     /// <summary>Draws one frame; false when there is nothing more to show.</summary>
-    private bool Frame()
+    private bool Frame() { lock (DrawLock.Gate) return DrawFrame(); }
+
+    private bool DrawFrame()
     {
         var live = _liveDesign;
         double t; OverlayDesign d; string buff, key; System.Drawing.Image? icon;
@@ -155,7 +165,9 @@ public sealed class AlertOverlay : IDisposable
     private void IdleDraw() { if (_paused) DrawBadge(); else Clear(); }
 
     /// <summary>Small PAUSED badge in the top-right corner of the game window, whole-number scale.</summary>
-    private void DrawBadge()
+    private void DrawBadge() { lock (DrawLock.Gate) Badge(); }
+
+    private void Badge()
     {
         if (!_visible || _w <= 0 || _h <= 0) return;
         int s = Math.Max(1, (int)Math.Round(_h / 1080.0));
@@ -183,11 +195,11 @@ public sealed class AlertOverlay : IDisposable
     }
 
     // the text's area plus room for the animation (pulse, bob, shake) and the widest effect (glow)
-    private (OverlayDesign, string, string, int, int)? _regionKey;
+    private (OverlayDesign, string, string, int, int, bool)? _regionKey;
     private System.Drawing.Rectangle _region;
     private System.Drawing.Rectangle Region(OverlayDesign d, string buff, string key, System.Drawing.Image? icon)
     {
-        var k = (d, buff, key, _w, _h);
+        var k = (d, buff, key, _w, _h, icon is not null);
         if (_regionKey == k) return _region;
         using var probe = new System.Drawing.Bitmap(1, 1);
         using var g = System.Drawing.Graphics.FromImage(probe);
@@ -217,7 +229,7 @@ public sealed class AlertOverlay : IDisposable
     /// <summary>Sits exactly on the game's client area, or hides when the game is closed, minimised or the overlay is off.</summary>
     private void Follow()
     {
-        if (_game == IntPtr.Zero || !Win32.IsWindow(_game) || Win32.IsIconic(_game)) _game = Win32.FindWindowByTitle(GameTitle);
+        if (_game == IntPtr.Zero || !Win32.IsWindow(_game) || Win32.IsIconic(_game) || !GameWindow.Is(_game, GameTitle)) _game = GameWindow.Find(GameTitle);
         GameFound = _game != IntPtr.Zero;
         bool on = Enabled || _liveDesign is not null;
         if (!GameFound || !on || !Win32.GetClientRect(_game, out var rc) || rc.Right <= 0 || rc.Bottom <= 0)
@@ -233,6 +245,9 @@ public sealed class AlertOverlay : IDisposable
         Win32.SetWindowPos(_hwnd, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOACTIVATE | Win32.SWP_SHOWWINDOW | 0x0001 /* NOSIZE */ | 0x0002 /* NOMOVE */);
         _visible = true;
     }
+
+    /// <summary>The game window found last, or zero.</summary>
+    public IntPtr Game => GameFound ? _game : IntPtr.Zero;
 
     /// <summary>Forget the window found so far (after the title changed).</summary>
     public void ResetGame() => _game = IntPtr.Zero;
@@ -256,15 +271,19 @@ internal static class Icons
     private static readonly Dictionary<string, System.Drawing.Image?> Cache = [];
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(5) };
     private static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MWatch", "icons");
-    private static string Full(string src) => src.StartsWith('/') ? HubClient.Origin + src : src;
-    /// <summary>The picture if it was downloaded before (known = true), without waiting.</summary>
+    private static readonly RetryGate Retry = new(30_000);
+    private static int _loaded;
+    /// <summary>Goes up with every picture that arrives.</summary>
+    public static int Version => Volatile.Read(ref _loaded);
+    /// <summary>The only addresses a picture is loaded from: the local hub (a web address goes through its /api/icon).</summary>
+    public static string? Full(string? src) => IconUrl.Resolve(src, HubClient.Origin);
+    /// <summary>The picture if it was downloaded before (known = true), without waiting. A failed one counts as known for a short while.</summary>
     public static System.Drawing.Image? Cached(string? src, out bool known)
     {
-        known = true; if (string.IsNullOrEmpty(src)) return null;
-        if (src.StartsWith("data:", StringComparison.Ordinal)) return Get(src);
-        src = Full(src);   // the cache is kept under the full address, whatever form the page sent
-        lock (Cache) if (Cache.TryGetValue(src, out var hit)) return hit;
-        known = false; return null;
+        known = true; if (Full(src) is not { } url) return null;
+        if (url.StartsWith("data:", StringComparison.Ordinal)) return Get(url);
+        lock (Cache) if (Cache.TryGetValue(url, out var hit)) return hit;
+        known = Retry.Waiting(url, Environment.TickCount64); return null;
     }
     /// <summary>
     /// Every buff and skill picture of the hub's game extract goes into MWatch's own icon folder (each only once): skill icons, item
@@ -299,23 +318,27 @@ internal static class Icons
     public static void Warm(IEnumerable<string?> srcs) { foreach (var s in srcs) if (!string.IsNullOrEmpty(s)) _ = Task.Run(() => Get(s)); }
     public static System.Drawing.Image? Get(string? src)
     {
-        if (string.IsNullOrEmpty(src)) return null;
-        src = Full(src);
-        lock (Cache) if (Cache.TryGetValue(src, out var hit)) return hit;
+        if (Full(src) is not { } url) return null;
+        lock (Cache) if (Cache.TryGetValue(url, out var hit)) return hit;
+        if (Retry.Waiting(url, Environment.TickCount64)) return null;
+        bool data = url.StartsWith("data:", StringComparison.Ordinal);
+        // MWatch keeps every buff picture in its own folder (%LOCALAPPDATA%\MWatch\icons): downloaded once, then read from disk
+        var file = data ? null : Path.Combine(Dir, Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(url)))[..16] + ".png");
         System.Drawing.Image? img = null;
         try
         {
-            byte[] bytes;
-            // MWatch keeps every buff picture in its own folder (%LOCALAPPDATA%\MWatch\icons): downloaded once, then read from disk
-            var file = src.StartsWith("data:", StringComparison.Ordinal) ? null : Path.Combine(Dir, Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(src)))[..16] + ".png");
-            if (src.StartsWith("data:", StringComparison.Ordinal)) bytes = Convert.FromBase64String(src[(src.IndexOf(',') + 1)..]);
-            else if (file is not null && File.Exists(file)) bytes = File.ReadAllBytes(file);
-            else if (src.StartsWith("https://", StringComparison.Ordinal) || src.StartsWith(HubClient.Origin, StringComparison.Ordinal)) { bytes = Http.GetByteArrayAsync(new Uri(src)).GetAwaiter().GetResult(); try { Directory.CreateDirectory(Dir); File.WriteAllBytes(file!, bytes); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
-            else return null;
-            using var ms = new MemoryStream(bytes); using var tmp = System.Drawing.Image.FromStream(ms); img = new System.Drawing.Bitmap(tmp);
+            byte[] bytes; bool fresh = false;
+            if (data) bytes = Convert.FromBase64String(url[(url.IndexOf(',') + 1)..]);
+            else if (File.Exists(file)) bytes = File.ReadAllBytes(file);
+            else { bytes = Http.GetByteArrayAsync(new Uri(url)).GetAwaiter().GetResult(); fresh = true; }
+            try { using var ms = new MemoryStream(bytes); using var tmp = System.Drawing.Image.FromStream(ms); img = new System.Drawing.Bitmap(tmp); }
+            catch (ArgumentException) when (file is not null) { File.Delete(file); throw; }   // a broken copy on disk is fetched again
+            if (fresh) try { Directory.CreateDirectory(Dir); SafeFile.Write(file!, bytes); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
-        catch (Exception ex) when (ex is FormatException or HttpRequestException or TaskCanceledException or ArgumentException or IOException) { }
-        lock (Cache) Cache[src] = img;
+        catch (Exception ex) when (ex is FormatException or HttpRequestException or TaskCanceledException or ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException or System.Runtime.InteropServices.ExternalException) { }
+        if (img is null && !data) { Retry.Failed(url, Environment.TickCount64); return null; }   // a failure is tried again later, not kept
+        lock (Cache) Cache[url] = img;
+        Retry.Succeeded(url); Interlocked.Increment(ref _loaded);
         return img;
     }
 }

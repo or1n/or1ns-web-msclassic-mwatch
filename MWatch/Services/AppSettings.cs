@@ -12,7 +12,6 @@ public sealed class AppSettings
     public bool CloseToTray { get; set; } = true;
     /// <summary>HP, MP and EXP drawn over the game (from the Vitals web page).</summary>
     public bool VitalsOn { get; set; } = true;
-    public bool StartMinimized { get; set; }
     /// <summary>0 = follow Windows, 1 = light, 2 = dark.</summary>
     public int Theme { get; set; }
     /// <summary>Extra zoom on top of the Windows display scale: 90, 100, 115 or 130 (%).</summary>
@@ -20,8 +19,7 @@ public sealed class AppSettings
     /// <summary>The MapleStory cursor inside MWatch, like in the web apps.</summary>
     public bool MapleCursor { get; set; } = true;
 
-    /// <summary>Key sending (W3): OFF by default. The rule ids the owner allowed, comma separated.</summary>
-    public bool KeySendOn { get; set; }
+    /// <summary>Key sending (W3): the rule ids the owner allowed, comma separated. The switch itself is never saved: it is off at every start.</summary>
     public string KeyRules { get; set; } = "";
     /// <summary>Aura ids switched off in MWatch (a local override of the overlay document).</summary>
     public List<string> AuraOff { get; set; } = [];
@@ -32,12 +30,17 @@ public sealed class AppSettings
     public static AppSettings Load()
     {
         try { return JsonSerializer.Deserialize(File.ReadAllText(File_), SettingsJson.Default.AppSettings) ?? new(); }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return new(); }
+        catch (JsonException)
+        {
+            try { SafeFile.SetAside(File_); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            return new();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new(); }
     }
 
     public void Save()
     {
-        try { Directory.CreateDirectory(Dir); File.WriteAllText(File_, JsonSerializer.Serialize(this, SettingsJson.Default.AppSettings)); }
+        try { Directory.CreateDirectory(Dir); SafeFile.Write(File_, JsonSerializer.Serialize(this, SettingsJson.Default.AppSettings)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 

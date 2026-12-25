@@ -54,13 +54,13 @@ public sealed class KeySender
     public void Request(string rule, string key)
     {
         var scan = ScanFor(key);
-        var game = Win32.FindWindowByTitle(GameTitle);
-        bool front = game != IntPtr.Zero && Win32.GetForegroundWindow() == game;
+        bool front = GameWindow.Is(Win32.GetForegroundWindow(), GameTitle);
         string? why;
         lock (_lock) why = Decide(Enabled, AllowedRules, rule, scan?.name, front, _panic, _last, _times, Environment.TickCount64);
         if (why is not null) { Add($"refused {key} (rule {rule}): {why}"); return; }
-        Press(scan!.Value.code, scan.Value.ext);
-        Add($"sent {key} (rule {rule})");
+        Add(Press(scan!.Value.code, scan.Value.ext)
+            ? $"sent {key} (rule {rule})"
+            : $"Windows refused {key} (rule {rule}): if the game runs as administrator, restart MWatch as administrator");
     }
 
     private void Add(string text)
@@ -96,14 +96,15 @@ public sealed class KeySender
         return Codes.TryGetValue(k, out var c) ? (k, c.code, c.ext) : null;
     }
 
-    private static void Press(ushort code, bool ext)
+    private static bool Press(ushort code, bool ext)
     {
         uint flags = Win32.KEYEVENTF_SCANCODE | (ext ? Win32.KEYEVENTF_EXTENDEDKEY : 0);
         var inputs = new Win32.INPUT[2];
         inputs[0] = Win32.Key(code, flags);
         inputs[1] = Win32.Key(code, flags | Win32.KEYEVENTF_KEYUP);
-        _ = Win32.SendInput(1, [inputs[0]], Marshal.SizeOf<Win32.INPUT>());
+        bool down = Win32.SendInput(1, [inputs[0]], Marshal.SizeOf<Win32.INPUT>()) == 1;
         Thread.Sleep(40);   // a real key stays down a moment
-        _ = Win32.SendInput(1, [inputs[1]], Marshal.SizeOf<Win32.INPUT>());
+        bool up = Win32.SendInput(1, [inputs[1]], Marshal.SizeOf<Win32.INPUT>()) == 1;   // sent even when the press failed: no key stays down
+        return down && up;
     }
 }

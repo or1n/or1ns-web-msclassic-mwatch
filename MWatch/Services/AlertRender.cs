@@ -218,15 +218,15 @@ public static partial class AlertRender
 /// <summary>The game's own buff slot (UI/BuffIcon.img/IconBase, 32 x 32) from the hub, drawn behind every buff picture like the game's buff row.</summary>
 internal static class BuffSlot
 {
-    public static Bitmap? Image { get; private set; } private static bool _loading;
+    public static Bitmap? Image { get; private set; } private static bool _loading; private static long _failedAt;
     public static void Load()
     {
-        if (Image is not null || _loading) return; _loading = true;
+        if (Image is not null || _loading || (_failedAt != 0 && Environment.TickCount64 - _failedAt < 15_000)) return; _loading = true;
         _ = Task.Run(async () =>
         {
-            try { using var http = new HttpClient { BaseAddress = HubClient.Base, Timeout = TimeSpan.FromSeconds(5) }; var bytes = await http.GetByteArrayAsync("data/sprites/ui/BuffIcon/IconBase/0.png").ConfigureAwait(false); using var ms = new MemoryStream(bytes); using var tmp = System.Drawing.Image.FromStream(ms); Image = new Bitmap(tmp); }
+            try { var bytes = await HubHttp.Client.GetByteArrayAsync("data/sprites/ui/BuffIcon/IconBase/0.png").ConfigureAwait(false); using var ms = new MemoryStream(bytes); using var tmp = System.Drawing.Image.FromStream(ms); Image = new Bitmap(tmp); }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or ArgumentException) { }
-            finally { _loading = false; }
+            finally { _loading = false; _failedAt = Image is null ? Environment.TickCount64 : 0; }
         });
     }
 }

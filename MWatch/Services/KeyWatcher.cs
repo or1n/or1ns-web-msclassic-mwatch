@@ -17,8 +17,6 @@ public sealed class KeyWatcher : IDisposable
 
     /// <summary>The watched key went down (not repeats while held).</summary>
     public event Action? Pressed;
-    /// <summary>Any key went down; used when you set the key by pressing it.</summary>
-    public event Action<int>? AnyKey;
 
     public KeyWatcher(IntPtr hwnd)
     {
@@ -71,7 +69,6 @@ public sealed class KeyWatcher : IDisposable
                         if (up) _down.Remove(vk);
                         else if (_down.Add(vk))
                         {
-                            AnyKey?.Invoke(vk);
                             if (vk == WatchVk && vk != 0) Fire();
                         }
                     }
@@ -107,18 +104,6 @@ public sealed class KeyWatcher : IDisposable
             _ => 0,
         };
     }
-
-    /// <summary>A virtual-key code back to the name the page uses.</summary>
-    public static string ToName(int vk) => vk switch
-    {
-        >= 'A' and <= 'Z' or >= '0' and <= '9' => ((char)vk).ToString(),
-        >= 0x70 and <= 0x87 => "F" + (vk - 0x6F),
-        0x10 => "Shift", 0x11 => "Control", 0x12 => "Alt", 0x20 => " ",
-        0x21 => "PageUp", 0x22 => "PageDown", 0x23 => "End", 0x24 => "Home",
-        0x25 => "ArrowLeft", 0x26 => "ArrowUp", 0x27 => "ArrowRight", 0x28 => "ArrowDown",
-        0x2D => "Insert", 0x2E => "Delete", 0x0D => "Enter", 0x09 => "Tab",
-        _ => "",
-    };
 
     public void Dispose()
     {

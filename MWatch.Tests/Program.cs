@@ -188,5 +188,6 @@ Check(StyleOf("") == "game" && StyleOf(",\"style\":\"maple\"") == "maple" && Sty
 Check(MWatch.Aura.PanelLayouts.ShadeIndex(100, 100) == 15 && MWatch.Aura.PanelLayouts.ShadeIndex(50, 100) == 8 && MWatch.Aura.PanelLayouts.ShadeIndex(double.NaN, 100) is null && MWatch.Aura.PanelLayouts.TimeShown(171) is (false, 2) && MWatch.Aura.PanelLayouts.TimeShown(28.4) is (true, 29) && MWatch.Aura.PanelLayouts.TimeShown(3) is null, "buff shade and shown time");
 Check(Triggers.NormMap("Hidden Street Free Market <16>") == "hidden street free market 16", "map normalisation");
 
+MWatch.Tests.AuditTests.Run((ok, name, detail) => Check(ok, name, detail));
 Console.WriteLine($"{pass} checks passed, {fail} failed");
 return fail == 0 ? 0 : 1;
