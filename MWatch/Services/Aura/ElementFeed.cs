@@ -33,7 +33,11 @@ public sealed class ElementFeed
         lock (_engine.Gate)
         {
             ReceivedAt = now;
-            if (!s.Sharing || s.At == 0) { DropBuffs(); Update(); return; }   // At 0: the hub replays the saved list, no page is open
+            if (s.At == 0) return;   // the hub replaying its saved list after a reconnect: keep what is shown, stale data expires by itself
+            if (!s.Sharing) { DropBuffs(); Update(); return; }   // At 0: the hub replays the saved list, no page is open
+            // alerts are remembered by list position: a changed list (other preset, buffs added or moved) starts them again
+            if (Buffs.Length > 0 && (Buffs.Length != list.Count() || Buffs.Zip(list).Any(p => p.First.I != p.Second.I || p.First.Name != p.Second.Name)))
+                _engine.Forget(e => e.IsAlert && e.Trigger?.Source == "buff");
             Buffs = [.. list]; _stateAt = now;
             var r = _engine.R; int n = Math.Min(list.Count, Readings.MaxBuffs); bool changed = n != r.BuffCount || r.HasBuffs != (s.Buffs is not null) || _engine.Hidden;
             for (int k = 0; k < n; k++)
