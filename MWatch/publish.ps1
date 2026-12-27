@@ -31,7 +31,8 @@ if ($Package) {
 }
 if ($BuildOnly) { "Built: $out\MWatch.exe"; return }
 $dest = Join-Path $env:LOCALAPPDATA "Programs\MWatch"
-Get-Process MWatch -ErrorAction SilentlyContinue | Where-Object { -not $_.Path -or $_.Path -like "$dest*" } | Stop-Process -Force
+try { Get-Process MWatch -ErrorAction SilentlyContinue | Where-Object { -not $_.Path -or $_.Path -like "$dest*" } | Stop-Process -Force }
+catch { throw "MWatch runs as administrator: close it from its tray icon, then run publish.ps1 again" }
 Start-Sleep -Milliseconds 800
 New-Item -ItemType Directory -Force $dest | Out-Null
 Copy-Item "$out\*" $dest -Recurse -Force

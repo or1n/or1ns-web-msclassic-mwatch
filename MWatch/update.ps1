@@ -18,7 +18,11 @@ try {
     $new = Join-Path $work "app"
     Expand-Archive $zip $new
     "4/4 Installing..."
-    Get-Process MWatch -ErrorAction SilentlyContinue | Where-Object { -not $_.Path -or $_.Path -like "$Dest*" } | Stop-Process -Force
+    while ($true) {
+        try { Get-Process MWatch -ErrorAction SilentlyContinue | Where-Object { -not $_.Path -or $_.Path -like "$Dest*" } | Stop-Process -Force; break }
+        # an MWatch running as administrator cannot be stopped from here
+        catch { $null = Read-Host "Close MWatch from its tray icon (it runs as administrator), then press Enter" }
+    }
     Start-Sleep -Milliseconds 800
     Copy-Item "$new\*" $Dest -Recurse -Force
     "Updated to $($release.tag_name)."
