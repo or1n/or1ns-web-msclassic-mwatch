@@ -15,6 +15,7 @@
     <Compile Include="..\MWatch\Services\Aura\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
     <Compile Include="..\MWatch\Services\VitalsReading.cs" Link="Core\VitalsReading.cs" />
     <Compile Include="..\MWatch\Services\Logic\Rules.cs" Link="Core\Rules.cs" />
+    <Compile Include="..\MWatch\Services\Logic\UpdateCheck.cs" Link="Core\UpdateCheck.cs" />
     <Compile Include="..\MWatch\Services\PixelShape.cs" Link="Core\PixelShape.cs" />
     <Compile Include="..\MWatch\Services\Models.cs" Link="Core\Models.cs" />
     <Compile Include="..\MWatch\Services\AlertLinkedLayout.cs" Link="Core\AlertLinkedLayout.cs" />

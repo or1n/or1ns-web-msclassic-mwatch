@@ -50,6 +50,28 @@ public partial class App : Application
         bool tray = Environment.GetCommandLineArgs().Contains("--tray", StringComparer.OrdinalIgnoreCase);
         if (!tray) _window.Activate();
         else _window.AppWindow.Hide();
+        _ = UpdateAsync(tray);
+    }
+
+    /// <summary>Asks GitHub once per launch for the newest release; when it is newer, update.ps1 installs it in its own window.
+    /// Offline or any error: keep running this version.</summary>
+    private static async Task UpdateAsync(bool tray)
+    {
+        try
+        {
+            var script = Path.Combine(AppContext.BaseDirectory, "update.ps1");
+            if (!File.Exists(script)) return;
+            using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("MWatch");
+            var json = await http.GetStringAsync("https://api.github.com/repos/or1n/or1ns-web-msclassic-mwatch/releases/latest");
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (!UpdateCheck.Newer(typeof(App).Assembly.GetName().Version, doc.RootElement.GetProperty("tag_name").GetString())) return;
+            var start = new System.Diagnostics.ProcessStartInfo("powershell") { UseShellExecute = false };
+            foreach (var a in new[] { "-NoProfile", "-ExecutionPolicy", "RemoteSigned", "-File", script }) start.ArgumentList.Add(a);
+            if (tray) start.ArgumentList.Add("-Tray");
+            using var p = System.Diagnostics.Process.Start(start);
+        }
+        catch { }
     }
 
     /// <summary>mwatch:// links (and bwatcher://, the old name, kept for one release) (the "Open MWatch" button on the Maple Watch page) start or show this app. Current user only.</summary>

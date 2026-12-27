@@ -225,5 +225,11 @@ using (var cov = JsonDocument.Parse(File.ReadAllText(Path.Combine(tdir, "cover-v
 }
 
 MWatch.Tests.AuditTests.Run((ok, name, detail) => Check(ok, name, detail));
+{
+    var mine = new Version(0, 0, 38, 0);
+    Check(MWatch.Services.UpdateCheck.Newer(mine, "v0.0.39") && MWatch.Services.UpdateCheck.Newer(mine, "v0.1.0"), "update: newer release");
+    Check(!MWatch.Services.UpdateCheck.Newer(mine, "v0.0.38") && !MWatch.Services.UpdateCheck.Newer(mine, "v0.0.9"), "update: same or older release");
+    Check(!MWatch.Services.UpdateCheck.Newer(mine, "junk") && !MWatch.Services.UpdateCheck.Newer(mine, null) && !MWatch.Services.UpdateCheck.Newer(null, "v1.0.0"), "update: unreadable");
+}
 Console.WriteLine($"{pass} checks passed, {fail} failed");
 return fail == 0 ? 0 : 1;

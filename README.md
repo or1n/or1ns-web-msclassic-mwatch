@@ -23,6 +23,13 @@ MWatch draws what the Maple Watch page reads over the game window, so alerts are
 
 The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to be running.
 
+| Over the game | Set up in | Drawn by |
+| --- | --- | --- |
+| HP and MP alerts, buff alerts | Maple Watch, Alerts tab | MWatch |
+| Vitals panel and the EXP cover | Maple Watch, UI tab | MWatch |
+
+<img src="docs/screenshots/alert-hp.png" width="440" alt="HP alert over the game"> <img src="docs/screenshots/alert-mp.png" width="440" alt="MP alert over the game">
+
 <details>
 <summary><b>More screenshots (4)</b></summary>
 <br>
@@ -31,7 +38,7 @@ The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to
 
 <img src="docs/panel.png" width="900" alt="The vitals panel">
 
-<img src="docs/screenshots/mwatch-watched-strip.png" width="900" alt="The status bar that is read">
+<img src="docs/screenshots/mwatch-watched-strip.png" width="420" alt="The status bar that is read">
 
 <img src="docs/screenshots/mwatch-tray-menu.png" width="260" alt="Tray menu">
 
@@ -51,11 +58,13 @@ The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to
 
 ## Install
 
-Needs Windows 10 (2004 or newer) or 11 and the .NET 10 SDK. It installs to `%LOCALAPPDATA%\Programs\MWatch` with a Start menu shortcut.
+Needs Windows 10 (2004 or newer) or 11. It installs to `%LOCALAPPDATA%\Programs\MWatch` with a Start menu shortcut. Building from source needs the .NET 10 SDK:
 
 ```powershell
 .\MWatch\publish.ps1
 ```
+
+Every version is a GitHub release with the app as a zip. On launch the installed copy checks for a newer release and updates itself in its own window; the download is used only when its SHA-256 matches the one GitHub lists.
 
 ## Security
 
