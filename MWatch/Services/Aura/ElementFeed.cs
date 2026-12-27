@@ -11,6 +11,7 @@ public sealed class ElementFeed
 {
     private readonly ElementEngine _engine;
     private long _stateAt, _vitalsLiveAt;
+    private readonly VitalsHold _hold = new();
 
     public ElementFeed(ElementEngine engine) { _engine = engine; engine.Hidden = true; }
 
@@ -77,8 +78,9 @@ public sealed class ElementFeed
         if (v is null) return;
         lock (_engine.Gate)
         {
-            if (!v.Live) { DropVitals(); Update(); return; }
-            var before = Vitals; Vitals = v; VitalsAt = now; _vitalsLiveAt = now;
+            var shown = _hold.Fill(v, now);   // drawn values; the triggers below read only what was really read
+            if (!shown.Live) { DropVitals(); Update(); return; }
+            var before = Vitals; Vitals = shown; VitalsAt = now; _vitalsLiveAt = now;
             var r = _engine.R; var session = r.Session; var map = r.Map;
             r.HpPct = v.Hp is { } h ? h.Pct : double.NaN;
             r.MpPct = v.Mp is { } m ? m.Pct : double.NaN;
@@ -90,7 +92,7 @@ public sealed class ElementFeed
             if (v.Map is { Length: > 0 } named) r.SetMap(named);
             if (v.SessionStateText is { } ss) r.Session = ss switch { "running" => SessionState.Running, "paused" => SessionState.Paused, "stopped" => SessionState.Stopped, _ => r.Session };
             else if (r.Session == SessionState.None) r.Session = SessionState.Running;
-            bool changed = _engine.Hidden || session != r.Session || map != r.Map || before is null || before with { AgeMs = v.AgeMs } != v;
+            bool changed = _engine.Hidden || session != r.Session || map != r.Map || before is null || before with { AgeMs = shown.AgeMs } != shown;
             _engine.Hidden = false;
             if (changed) _engine.Touch();
         }

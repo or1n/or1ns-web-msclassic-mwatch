@@ -24,6 +24,7 @@ public sealed class VitalsOverlay : IDisposable
     private GameEvents? _events;
     private volatile VitalsReading? _reading;
     private volatile HudDesign? _design;
+    private readonly Aura.VitalsHold _hold = new();
     private string _drawn = "";
     private bool _visible, _cleared = true, _polling, _fetchingDesign;
     private int _w, _h, _gx, _gy, _tick;
@@ -91,7 +92,7 @@ public sealed class VitalsOverlay : IDisposable
             _polling = true;
             _ = Task.Run(async () =>
             {
-                try { _reading = VitalsReading.Parse(await Http.GetStringAsync("api/vitals/state").ConfigureAwait(false)); _pushedAt = Environment.TickCount64; }
+                try { _reading = Held(VitalsReading.Parse(await Http.GetStringAsync("api/vitals/state").ConfigureAwait(false))); _pushedAt = Environment.TickCount64; }
                 catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { _reading = null; }
                 finally { _polling = false; }
             });
@@ -147,9 +148,9 @@ public sealed class VitalsOverlay : IDisposable
     {
         var r = _reading; var d = _design;
         long now = Environment.TickCount64;
-        if (!Freshness.Alive(_pushedAt, now)) r = null;
+        if (_pushedAt == 0 || now - _pushedAt > Aura.VitalsHold.Ms) r = null;
         if (_buffs.Count > 0 && !Freshness.Alive(_buffsAt, now)) _buffs = [];
-        if (!_visible || !Enabled || r is null || !r.Live || d is null || _w <= 0 || d.W != _w || d.H != _h) { Clear(); return; }
+        if (!_visible || !Enabled || r is null || !r.Sharing || r.AgeMs is < 0 or >= 5000 || d is null || _w <= 0 || d.W != _w || d.H != _h) { Clear(); return; }
         var key = $"{d.Rev}|{r.Hp}|{r.Mp}|{r.ExpCur}|{r.ExpPct}|{(long?)r.PerHour}|{(long?)(r.EtaMs / 1000)}|{r.Gained}|{r.Remaining}|{r.LevelUps}|{r.Level}|{d.Level}|{(long?)(r.ElapsedMs / 1000)}|{_w}x{_h}|{GameFonts.Ready}|{GaugeSprites.Ready}|{Icons.Version}|{string.Join(',', _buffs.Select(b => b.Name + b.Left + b.Low))}";
         if (key == _drawn && !_cleared) return; _drawn = key;
         var union = d.Panel ?? Rectangle.Empty; foreach (var p in d.Parts) union = union.IsEmpty ? p.R : Rectangle.Union(union, p.R);
@@ -217,8 +218,9 @@ public sealed class VitalsOverlay : IDisposable
         foreach (var p in d.Parts)
         {
             if (p.Id == "stats") { DrawStats(g, p, r, maple, k); continue; }
-            var bar = p.Id switch { "hp" => r.Hp, "mp" => r.Mp, _ => r.ExpCur is { } ec ? new VitalsBar(ec, 0, r.ExpPct ?? 0) : null }; if (bar is null) continue;
-            DrawBar(g, p, bar, p.Id, d.BarText.GetValueOrDefault(p.Id, "both"), maple, game, k);
+            var bar = p.Id switch { "hp" => r.Hp, "mp" => r.Mp, _ => r.ExpCur is { } ec ? new VitalsBar(ec, 0, r.ExpPct ?? 0) : null };
+            // a value not read: the gauge stays, empty and without numbers
+            DrawBar(g, p, bar ?? new VitalsBar(0, 0, 0), p.Id, bar is null ? "none" : d.BarText.GetValueOrDefault(p.Id, "both"), maple, game, k);
         }
     }
 
@@ -344,9 +346,11 @@ public sealed class VitalsOverlay : IDisposable
     /// <summary>A reading pushed by the hub: kept, and the window thread is told to draw it now.</summary>
     public void Push(string json)
     {
-        try { _reading = VitalsReading.Parse(json); _pushedAt = Environment.TickCount64; } catch (JsonException) { return; }
+        try { _reading = Held(VitalsReading.Parse(json)); _pushedAt = Environment.TickCount64; } catch (JsonException) { return; }
         if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, Win32.WM_APP + 3, 0, 0);
     }
+
+    private VitalsReading? Held(VitalsReading? r) { lock (_hold) return r is null ? null : _hold.Fill(r, Environment.TickCount64); }
 
     public void Dispose() { if (_hwnd != IntPtr.Zero) Win32.PostMessageW(_hwnd, Win32.WM_APP + 2, 0, 0); _thread.Join(1000); }
 

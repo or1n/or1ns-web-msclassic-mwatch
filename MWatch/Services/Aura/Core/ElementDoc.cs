@@ -17,9 +17,11 @@ public sealed record AlertTrigger(string Source, string When, int BuffId, double
 public sealed record OnlyRow(string Source, string Op, double Num, string StrNorm, int BuffId, SessionState Session, string Field);
 
 public sealed record Element(string Id, string Name, bool On, string Group, bool IsAlert, Place Place, double Scale, Parts Parts, Fx Fx,
-    AlertTrigger? Trigger, OnlyRow[] Only, int HoldMs, int RepeatMs, bool RepeatSound, string Content, string[] InfoRows, bool InfoLabels, string AttachBuffs, VitalsLook? Look = null, PanelShow? Show = null, string[]? Details = null, string BuffsAttach = "above", string Order = "bars-first")
+    AlertTrigger? Trigger, OnlyRow[] Only, int HoldMs, int RepeatMs, bool RepeatSound, string Content, string[] InfoRows, bool InfoLabels, string AttachBuffs, VitalsLook? Look = null, PanelShow? Show = null, string[]? Details = null, string BuffsAttach = "above", string Order = "bars-first", ClockSpec? Clock = null, CoverSpec? Cover = null)
 {
-    public bool IsPanel => !IsAlert;
+    /// <summary>The clock and the EXP cover are always there, with or without readings.</summary>
+    public bool IsStatic => Clock is not null || Cover is not null;
+    public bool IsPanel => !IsAlert && !IsStatic;
 }
 public sealed record Group(string Id, string Name, bool Merged, Place Place, string Flow, double Gap, int Rows);
 public sealed record Area(double X, double Y, double W, double H, string Mode, bool Lock);
@@ -73,7 +75,7 @@ public sealed record ElementDoc(int Rev, int ParseFps, int RefW, int RefH, IRead
                 if (e.ValueKind != JsonValueKind.Object) continue;
                 var x = ParseElement(e, els.Count);
                 if (els.Any(o => o.Id == x.Id)) { int k = els.Count + 1; while (els.Any(o => o.Id == $"element-{k}")) k++; x = x with { Id = $"element-{k}" }; }
-                if (groups.All(o => o.Id != x.Group)) x = x with { Group = x.IsAlert ? "alerts" : "vitals" };
+                if (groups.All(o => o.Id != x.Group)) x = x with { Group = x.IsPanel ? "vitals" : "alerts" };
                 els.Add(x);
             }
         return new ElementDoc((int)J.Num(r, "rev", 0, 1e9, 0), (int)J.Num(r, "parseFps", 0), (int)J.Num(scr, "w", 320, 7680, 1920), (int)J.Num(scr, "h", 240, 4320, 1080), areas, (int)J.Num(w, "iconPx", 8, 128, 32), [.. groups], [.. els]);
@@ -89,7 +91,7 @@ public sealed record ElementDoc(int Rev, int ParseFps, int RefW, int RefH, IRead
 
     private static Element ParseElement(JsonElement e, int i)
     {
-        bool alert = J.Pick(e, "kind", ["alert", "panel"], "alert") == "alert";
+        string kind = J.Pick(e, "kind", ["alert", "panel", "clock", "cover"], "alert"); bool alert = kind == "alert", panel = kind == "panel";
         var p = J.Obj(e, "parts"); Parts parts = new(null, null, null, null);
         if (J.Obj(p, "icon") is { ValueKind: JsonValueKind.Object } ic)
             parts = parts with { Icon = new PartIcon(J.Bool(ic, "on", true), J.Num(ic, "size", 0.5, 50, 4), J.Pick(ic, "border", ["none", "thin", "buff-frame"], "none"), J.Num(ic, "opacity", 0, 1, 1), At(ic, 4), J.Num(ic, "ox", -500, 500, 0), J.Num(ic, "oy", -500, 500, 0)) };
@@ -118,11 +120,20 @@ public sealed record ElementDoc(int Rev, int ParseFps, int RefW, int RefH, IRead
             foreach (var x in rs.EnumerateArray()) if (x.ValueKind == JsonValueKind.String && Array.IndexOf(InfoRowNames, x.GetString()) >= 0 && !rows.Contains(x.GetString()!)) rows.Add(x.GetString()!);
         // the vitals panel is 100 % solid and has no effects: opacity 1, no glow, outline or start / main / finish animation (alerts keep theirs)
         if (fx.Anim.MainKind != "none" && fx.Anim.Intensity <= 0) fx = fx with { Anim = fx.Anim with { Intensity = 50 } };   // a picked loop always moves (web loop())
-        if (!alert) fx = fx with { GlowOn = false, OutlineOn = false, Opacity = 1, Anim = fx.Anim with { StartKind = "none", MainKind = "none", FinishKind = "none" } };
-        var spec = alert ? null : ElementPanel.ShowFrom(e); var mir = spec is null ? default : ElementPanel.Mirrors(spec);
-        return new Element(J.Id(e, $"element-{i + 1}"), J.Str(e, "name", "Element", 40), J.Bool(e, "on", true), J.Id(e, alert ? "alerts" : "vitals", "group"), alert, ParsePlace(J.Obj(e, "place")), J.Num(e, "scale", 0.1, 10, 1), parts, fx, trig, [.. only],
+        if (panel) fx = fx with { GlowOn = false, OutlineOn = false, Opacity = 1, Anim = fx.Anim with { StartKind = "none", MainKind = "none", FinishKind = "none" } };
+        var spec = panel ? ElementPanel.ShowFrom(e) : null; var mir = spec is null ? default : ElementPanel.Mirrors(spec);
+        return new Element(J.Id(e, $"element-{i + 1}"), J.Str(e, "name", "Element", 40), J.Bool(e, "on", true), J.Id(e, panel ? "vitals" : "alerts", "group"), alert, ParsePlace(J.Obj(e, "place")), J.Num(e, "scale", 0.1, 10, 1), parts, fx, trig, [.. only],
             (int)Math.Round(J.Num(e, "holdMs", 0, 600000, 0)), (int)Math.Round(J.Num(rep, "everyMs", 0, 600000, 0)), J.Bool(rep, "sound", false),
-            alert ? "" : mir.Content, alert ? [] : mir.Rows, inf.ValueKind != JsonValueKind.Object || !inf.TryGetProperty("labels", out var lb) || lb.ValueKind != JsonValueKind.False, alert ? "off" : mir.Attach, e.TryGetProperty("look", out var el) ? VitalsLook.Normalize(el) : null, alert ? null : spec!.Show, alert ? null : spec!.Details, spec?.BuffsAttach ?? "above", spec?.Order ?? "bars-first");
+            panel ? mir.Content : "", panel ? mir.Rows : [], inf.ValueKind != JsonValueKind.Object || !inf.TryGetProperty("labels", out var lb) || lb.ValueKind != JsonValueKind.False, panel ? mir.Attach : "off", e.TryGetProperty("look", out var el) ? VitalsLook.Normalize(el) : null, spec?.Show, spec?.Details, spec?.BuffsAttach ?? "above", spec?.Order ?? "bars-first",
+            kind == "clock" ? ParseClock(J.Obj(e, "clock")) : null, kind == "cover" ? ParseCover(J.Obj(e, "cover")) : null);
+    }
+    private static ClockSpec ParseClock(JsonElement c) => new(J.Pick(c, "source", ["local", "utc", "session"], "local"), J.Bool(c, "hour12", false), J.Bool(c, "seconds", false), J.Pick(c, "format", ["time", "date", "weekday", "custom"], "time"), J.Str(c, "pattern", "HH:mm", 40));
+    private static CoverSpec ParseCover(JsonElement c)
+    {
+        var a = J.Obj(c, "at"); string img = J.Str(c, "image", "", 60001);
+        if (img.Length > 60000 || !img.StartsWith("data:image/png;base64,", StringComparison.Ordinal)) img = "";
+        var at = J.Num(a, "unit", 0) > 0 ? new CoverAt(J.Num(a, "x", 0, 1, 0), J.Num(a, "y", 0, 1, 0), J.Num(a, "unit", 0.0002, 0.05, 1.0 / 768), (int)Math.Round(J.Num(a, "split", 0, 120, 20))) : null;
+        return new CoverSpec(J.Bool(c, "bar", true), J.Bool(c, "number", true), J.Bool(c, "percent", true), J.Pick(c, "fill", ["game", "template", "image", "text"], "game"), img, J.Bool(c, "excludeCapture", true), (int)Math.Round(J.Num(c, "nx", -200, 200, 0)), (int)Math.Round(J.Num(c, "ny", -200, 200, 0)), at, J.Str(c, "template", "empty", 24));
     }
     public static readonly string[] InfoRowNames = ["perhour", "gained", "levelups", "ttl", "left", "session", "map"];
 

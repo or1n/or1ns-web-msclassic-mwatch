@@ -11,10 +11,11 @@ internal static class GaugeDraw
     private static readonly (int X, int Y)[] Edge = [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)];
 
     /// <summary>Background, gauge, then label / value / percent where the look puts them. False until the pictures are loaded.</summary>
-    public static bool Block(Graphics g, RectangleF rf, string stat, double pct, VitalsReading? v, VitalsLook look, bool backdrop, string style = "game")
+    public static bool Block(Graphics g, RectangleF rf, string stat, double pct, VitalsReading? v, VitalsLook look, bool backdrop, string style = "game", bool blank = false)
     {
         GaugeSprites.Load(); GameFonts.Load(); if (!GaugeSprites.Ready || !GameFonts.Ready) return false;
         string value = PanelRules.GaugeValue(AuraRender.BlockText(stat, pct, v), look), percent = pct.ToString(stat == "exp" ? "0.00" : "0", CultureInfo.InvariantCulture) + "%";
+        if (blank) value = percent = "";   // nothing read: the empty gauge without numbers
         int lw = GaugeSprites.LabelWidth(stat); if (lw == 0) return false;
         var runs = value.Length > 0 ? GaugeText.Runs(value, look.Brackets) : []; List<(string Text, bool Head)> pct2 = [(percent, false)];
         GameFont.Load();

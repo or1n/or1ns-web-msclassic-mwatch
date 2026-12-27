@@ -19,6 +19,7 @@ internal sealed class ElementDraw
     public VitalsReading? Vitals;
     public (string Label, string Value)[] Rows = [];
     public List<(Image? Img, double Left, bool Item, int Duration)> Buffs = [];
+    public string ClockText = "";
     public double AreaH, AreaW;
     /// <summary>The panel's placement this frame (panels only).</summary>
     public PanelPlan? Plan;
@@ -49,6 +50,7 @@ internal static class ElementRender
     {
         var fx = d.El.Fx; float alpha = (float)Math.Clamp(fx.Opacity * d.Anim.Alpha, 0, 1);
         if (alpha <= 0.003f) return;
+        if (d.El.Cover is not null) { StaticDraw.Cover(g, d); return; }
         bool needLayer = fx.GlowOn || fx.OutlineOn || alpha < 0.995f;
         if (!needLayer) { Body(g, d); return; }
         using (var lg = Graphics.FromImage(layer)) { lg.Clear(Color.Transparent); lg.TranslateTransform(-region.X, -region.Y); Body(lg, d); }
@@ -62,7 +64,8 @@ internal static class ElementRender
         var saved = g.Save();
         g.TranslateTransform(cx + (float)d.Anim.Dx, cy + (float)d.Anim.Dy); g.ScaleTransform((float)d.Anim.Scale, (float)d.Anim.Scale); g.TranslateTransform(-cx, -cy);
         var P = d.Placed.Parts; var p = d.El.Parts;
-        if (d.El.IsAlert) Alert(g, d, P, p); else Panel(g, d);
+        if (d.El.Clock is not null) { if (P.TryGetValue("text", out var cb) && p.Text is { } ct) Text(g, d.ClockText, cb, ct, d.AreaH * ct.Size / 100 * d.El.Scale); }
+        else if (d.El.IsAlert) Alert(g, d, P, p); else Panel(g, d);
         g.Restore(saved);
     }
 
@@ -126,7 +129,7 @@ internal static class ElementRender
     {
         var v = d.Vitals;
         double? pct = stat switch { "hp" => v?.Hp?.Pct, "mp" => v?.Mp?.Pct, "exp" => v?.ExpPct, _ => null };
-        if (pct is { } gp && (style == "game" || !backdrop) && AuraRender.GameBar(g, rf, stat, gp, v, look ?? VitalsLook.Game, backdrop, style)) return;   // the panel's blocks (no own backdrop) keep their layout in every style
+        if ((pct is not null || style == "game") && (style == "game" || !backdrop) && GaugeDraw.Block(g, rf, stat, pct ?? 0, v, look ?? VitalsLook.Game, backdrop, style, pct is null)) return;   // the panel's blocks (no own backdrop) keep their layout in every style
         if (VitalsSkins.OpStyles.Contains(style)) { PanelSkin.Ops(g, VitalsSkins.Bar(style, rf.X, rf.Y, rf.Width, rf.Height, (pct ?? 100) / 100, Math.Max(1, d.AreaH / 1080), stat)); return; }
         using (var back = new SolidBrush(PanelSkin.C(PanelRules.Trough))) g.FillRectangle(back, rf);
         if (pct is { } pc)

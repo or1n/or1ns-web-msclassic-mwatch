@@ -106,10 +106,27 @@ public sealed class ElementOverlay : IDisposable
         ulong mask = 0; bool anim = false;
         for (int k = 0; k < n; k++) { mask |= 1UL << _act[k]; var f = doc.Elements[_act[k]].Fx.Anim; anim |= f.MainKind != "none" || f.StartMs > 0 && f.StartKind != "none" && Engine.ElapsedMs(_act[k], now) < f.StartMs || Engine.FinishAt(_act[k]) is not null; }
         if (n == 0) { if (_drawn) Clear(); _lastMask = 0; _lastVer = ver; return; }
-        if (mask == _lastMask && ver == _lastVer && !anim && _w == _lastW) return;
+        var clocks = ""; for (int k = 0; k < n; k++) if (doc.Elements[_act[k]].Clock is { } c) clocks += ClockFormat.Text(c, SessionMs()) + "|";
+        if (doc.Elements.Any(e => e.Cover is { Fill: "template" })) clocks += StaticDraw.Loaded();
+        Capture(doc);
+        if (mask == _lastMask && ver == _lastVer && !anim && _w == _lastW && clocks == _lastClocks) return;
+        _lastClocks = clocks;
         _lastMask = mask; _lastVer = ver; _lastW = _w;
         Frame(doc, n, now);
     }
+
+    private string _lastClocks = "";
+    private bool _excluded;
+    private double SessionMs() => Feed.Vitals is { } v ? (v.SessionMs ?? v.ElapsedMs ?? 0) + (v.SessionStateText == "running" ? Environment.TickCount64 - Feed.VitalsAt : 0) : 0;
+
+    /// <summary>With an EXP cover that must not be captured, this window is left out of screen shares, so the reader still sees the EXP.</summary>
+    private void Capture(ElementDoc doc)
+    {
+        bool want = doc.Elements.Any(e => e.On && e.Cover is { ExcludeCapture: true });
+        if (want == _excluded) return;
+        if (SetWindowDisplayAffinity(_hwnd, want ? 0x11u : 0u)) _excluded = want;
+    }
+    [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
 
     private void Frame(ElementDoc doc, int n, long now)
     {
@@ -119,6 +136,12 @@ public sealed class ElementOverlay : IDisposable
         for (int k = 0; k < n; k++)
         {
             int i = _act[k]; var e = doc.Elements[i]; if (!placed.TryGetValue(e.Id, out var first)) continue;
+            if (e.Cover is { } cover)
+            {
+                var rects = CoverGeometry.Rects(cover, _w, _h); if (rects.Count == 0) continue;
+                double x0 = rects.Min(q => q.X), y0 = rects.Min(q => q.Y);
+                first = new PlacedElement([x0, y0, rects.Max(q => q.X + q.W) - x0, rects.Max(q => q.Y + q.H) - y0], new Dictionary<string, double[]>());
+            }
             var ended = Ended(e, i, buffs);
             for (int j = 0; j < Math.Max(1, ended.Count); j++)
             {
@@ -129,7 +152,7 @@ public sealed class ElementOverlay : IDisposable
             d.El = e; d.Placed = pl; d.Alone = placed.TryGetValue(e.Id + "-buffs", out var al) ? al.Box : null; d.Vitals = vit; d.AreaH = _h; d.AreaW = _w;
             double t = Engine.ElapsedMs(i, now); double iconH = pl.Parts.TryGetValue("icon", out var ib) ? ib[3] : pl.Box[3];
             d.Anim = ElementAnim.At(e.Fx.Anim, t, Engine.FinishAt(i), iconH);
-            Fill(d, e, vit, buffs, now, j < ended.Count ? ended[j] : null); d.Plan = e.IsPanel ? PanelPlan.Make(d) : null;
+            Fill(d, e, vit, buffs, now, j < ended.Count ? ended[j] : null); d.ClockText = e.Clock is { } ck ? ClockFormat.Text(ck, SessionMs()) : ""; d.Plan = e.IsPanel ? PanelPlan.Make(d) : null;
             var r = ElementRender.Region(d, _w, _h); region = region.IsEmpty ? r : Rectangle.Union(region, r);
             draws.Add(d);
             }
@@ -191,7 +214,7 @@ public sealed class ElementOverlay : IDisposable
         v.Exp = vit?.ExpPct is { } x ? x.ToString("0.##", CultureInfo.InvariantCulture) + "%" : "--";
         v.PerHour = Num(vit?.PerHour); v.Eta = ElementRenderText.Eta(vit?.EtaMs); v.Map = map ?? "--";
         d.Vals = v;
-        if (e.IsAlert) return;
+        if (e.IsAlert || e.IsStatic) return;
         var rows = new List<(string, string)>();
         foreach (var r in (e.Show!.Details ? e.Details! : []).Concat(e.Show.Map ? ["map"] : []))
             rows.Add(r switch

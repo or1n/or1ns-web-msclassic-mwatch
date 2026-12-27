@@ -22,6 +22,7 @@ public sealed partial class ElementRow : ObservableObject
     /// <summary>The trigger or content in plain words, with the watch area the element reads from.</summary>
     internal static string Describe(Element e)
     {
+        if (e.IsStatic) return e.Clock is not null ? "current time" : "EXP cover";
         if (!e.IsAlert)
         {
             var sh = e.Show!; var on = new List<string>(); if (sh.Hp) on.Add("HP"); if (sh.Mp) on.Add("MP"); if (sh.Exp) on.Add("EXP"); if (sh.Details) on.Add("details"); if (sh.Map) on.Add("map"); if (sh.Buffs) on.Add("buffs");
@@ -53,7 +54,7 @@ public sealed class AuraListModel
         foreach (var e in doc.Elements)
         {
             var row = new ElementRow(_host, e, !_settings.AuraOff.Contains(e.Id));
-            ((e.IsAlert ? e.Trigger!.Source == "buff" : e.Show!.Buffs && !e.Show.AnyBesidesBuffs) ? BuffAuras : VitalAuras).Add(row);
+            ((e.IsAlert ? e.Trigger!.Source == "buff" : e.Show is { Buffs: true, AnyBesidesBuffs: false }) ? BuffAuras : VitalAuras).Add(row);
         }
     }
 }

@@ -53,6 +53,9 @@ internal sealed class GameEvents : IDisposable
 {
     /// <summary>The timer that looks once more shortly after an event, when Windows has finished restacking.</summary>
     public const int SettleTimer = 9;
+    private const int QuickTimer = 10, QuickMs = 16;
+    private delegate void TimerProc(IntPtr hwnd, uint msg, UIntPtr id, uint time);
+    private readonly TimerProc _quick;   // held: Windows calls it through a pointer
     private readonly IntPtr _overlay;
     private readonly Func<IntPtr> _game;
     private readonly Action _follow;
@@ -62,7 +65,7 @@ internal sealed class GameEvents : IDisposable
 
     public GameEvents(IntPtr overlay, Func<IntPtr> game, Action follow)
     {
-        _overlay = overlay; _game = game; _follow = follow; _proc = OnEvent;
+        _overlay = overlay; _game = game; _follow = follow; _proc = OnEvent; _quick = OnQuick;
         OverlayZ.Add(overlay);
         _system = Win32.SetWinEventHook(Win32.EVENT_SYSTEM_FOREGROUND, Win32.EVENT_SYSTEM_MINIMIZEEND, IntPtr.Zero, _proc, 0, 0, Win32.WINEVENT_OUTOFCONTEXT);
     }
@@ -82,7 +85,19 @@ internal sealed class GameEvents : IDisposable
     {
         if (ev >= Win32.EVENT_OBJECT_SHOW && (idObject != 0 || hwnd != _game())) return;
         // an exception leaving a callback ends the process
-        try { _follow(); Win32.SetTimer(_overlay, SettleTimer, 80, IntPtr.Zero); }
+        try
+        {
+            _follow(); Win32.SetTimer(_overlay, SettleTimer, 80, IntPtr.Zero);
+            // the game is raised just after its foreground event: one more look a frame later, or the overlay stays behind until the settle timer
+            if (ev == Win32.EVENT_SYSTEM_FOREGROUND) Win32.SetTimer(_overlay, QuickTimer, QuickMs, System.Runtime.InteropServices.Marshal.GetFunctionPointerForDelegate(_quick));
+        }
+        catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.ExternalException or InvalidOperationException or OutOfMemoryException) { }
+    }
+
+    private void OnQuick(IntPtr hwnd, uint msg, UIntPtr id, uint time)
+    {
+        Win32.KillTimer(hwnd, QuickTimer);
+        try { _follow(); }
         catch (Exception ex) when (ex is ArgumentException or System.Runtime.InteropServices.ExternalException or InvalidOperationException or OutOfMemoryException) { }
     }
 

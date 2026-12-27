@@ -188,6 +188,42 @@ Check(StyleOf("") == "game" && StyleOf(",\"style\":\"maple\"") == "maple" && Sty
 Check(MWatch.Aura.PanelLayouts.ShadeIndex(100, 100) == 15 && MWatch.Aura.PanelLayouts.ShadeIndex(50, 100) == 8 && MWatch.Aura.PanelLayouts.ShadeIndex(double.NaN, 100) is null && MWatch.Aura.PanelLayouts.TimeShown(171) is (false, 2) && MWatch.Aura.PanelLayouts.TimeShown(28.4) is (true, 29) && MWatch.Aura.PanelLayouts.TimeShown(3) is null, "buff shade and shown time");
 Check(Triggers.NormMap("Hidden Street Free Market <16>") == "hidden street free market 16", "map normalisation");
 
+using (var cv = JsonDocument.Parse(File.ReadAllText(Path.Combine(tdir, "clock-vectors.json"))))
+    foreach (var c in cv.RootElement.GetProperty("cases").EnumerateArray())
+    {
+        var t = c.GetProperty("t"); var o = c.GetProperty("opts");
+        var spec = new ClockSpec("local", o.TryGetProperty("hour12", out var h12) && h12.GetBoolean(), o.TryGetProperty("seconds", out var se) && se.GetBoolean(), o.GetProperty("format").GetString()!, o.TryGetProperty("pattern", out var pt) ? pt.GetString()! : "HH:mm");
+        var got = ClockFormat.Format(new DateTime((int)Dbl(t, "y"), (int)Dbl(t, "mo"), (int)Dbl(t, "d"), (int)Dbl(t, "h"), (int)Dbl(t, "mi"), (int)Dbl(t, "s")), spec);
+        Check(got == c.GetProperty("want").GetString(), "clock vector", got);
+    }
+{
+    var doc = ElementDoc.Parse("""{"v":4,"elements":[{"id":"c","kind":"clock","clock":{"hour12":true}},{"id":"e","kind":"cover","cover":{"percent":false,"at":{"x":0.5,"y":0.9,"unit":0.0013020833333,"split":20}}}]}""")!;
+    Check(doc.Elements[0] is { IsStatic: true, IsPanel: false, IsAlert: false, Clock.Hour12: true } && doc.Elements[1].Group == "alerts", "clock and cover parse");
+    var rects = CoverGeometry.Rects(doc.Elements[1].Cover!, 1366, 768);
+    Check(rects.Count == 2 && Near(rects[0].X + rects[0].W, 683 + 20), "cover stops where the percentage starts");
+    var eng = new ElementEngine { Hidden = true }; eng.SetDoc(doc); var show = new int[64];
+    Check(eng.Evaluate(1000, show) == 2, "clock and cover show without readings");
+    int w = 12, h = 12; var px = new byte[w * h * 4];
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { bool face = x >= 2 && x < 10 && y >= 2 && y < 10; var i = (y * w + x) * 4; px[i] = (byte)(face ? 240 : 109); px[i + 1] = (byte)(face ? 240 : 94); px[i + 2] = (byte)(face ? 240 : 88); px[i + 3] = 255; }
+    var cut = MWatch.Services.PixelShape.Shape(px, w, h, [0x585E6D]);
+    Check(cut[3] == 0 && cut[(1 * w + 1) * 4 + 3] == 255 && cut[(5 * w + 5) * 4] == 240, "key plate cut, outline follows the shape");
+}
+
+using (var cov = JsonDocument.Parse(File.ReadAllText(Path.Combine(tdir, "cover-vectors.json"))))
+{
+    var sizes = CoverTemplates.Assets.Keys.ToDictionary(k => k, k => k == "frame" ? (117, 16) : k == "fill" ? (1, 14) : (107, 31));
+    var ids = new HashSet<string>();
+    foreach (var c in cov.RootElement.GetProperty("cases").EnumerateArray())
+    {
+        string id = c.GetProperty("id").GetString()!; double w = Dbl(c, "w"), h = Dbl(c, "h"); ids.Add(id);
+        var rects = CoverGeometry.Rects(new CoverSpec(true, true, true, "template", "", true, 0, 0, new CoverAt(0.6, 0.93, 1.0 / 768, 20), id), w, h);
+        var ops = CoverTemplates.Build(id, rects, h / 768, sizes)!;
+        Check(ops.Count == (int)Dbl(c, "count") && CoverTemplates.Hash(ops) == c.GetProperty("hash").GetUInt32(), "cover template " + id, $"{w}x{h}: {ops.Count}");
+    }
+    Check(ids.SetEquals(CoverTemplates.Ids), "every cover template has vectors");
+    Check(ElementDoc.Parse("""{"v":4,"elements":[{"id":"e","kind":"cover","cover":{"fill":"template","template":"leet"}}]}""")!.Elements[0].Cover is { Fill: "template", Template: "leet" }, "cover template parses");
+}
+
 MWatch.Tests.AuditTests.Run((ok, name, detail) => Check(ok, name, detail));
 Console.WriteLine($"{pass} checks passed, {fail} failed");
 return fail == 0 ? 0 : 1;

@@ -104,14 +104,14 @@ public sealed class ElementEngine
             var e = d.Elements[i]; bool on = false;
             if (!_off[i] && e.On && (Shown?.Invoke(e) ?? true))
             {
-                if (!Hidden) on = e.IsAlert ? Triggers.Evaluate(_trig[i], R, now, ref _st[i]) : true;
+                if (!Hidden || e.IsStatic) on = e.IsAlert ? Triggers.Evaluate(_trig[i], R, now, ref _st[i]) : true;
                 if (!on && now < _forceUntil[i]) on = true;
             }
             if (on && !_was[i]) { _activeSince[i] = now; _finishFrom[i] = 0; }
             if (!on && _was[i]) _finishFrom[i] = now;
             if (on && e.IsAlert && e.RepeatSound && e.Trigger?.Source != "buff" && (!_was[i] || (e.RepeatMs > 0 && now - _chimed[i] >= e.RepeatMs))) { _chimed[i] = now; chime = true; }
             _was[i] = on;
-            bool leaving = !on && !Hidden && _finishFrom[i] != 0 && e.Fx.Anim.FinishKind != "none" && now - _finishFrom[i] < e.Fx.Anim.FinishMs;
+            bool leaving = !on && !Hidden && !e.IsStatic && _finishFrom[i] != 0 && e.Fx.Anim.FinishKind != "none" && now - _finishFrom[i] < e.Fx.Anim.FinishMs;
             if (on || leaving) show[n++] = i;
         }
         if (chime) Chime?.Invoke();

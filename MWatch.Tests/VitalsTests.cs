@@ -31,5 +31,13 @@ internal static class VitalsTests
         check(e is { Live: false, Hp: null, Mp: null, ExpCur: null }, "all null push is not live and has no values");
         check(VitalsReading.Parse("""{"sharing":true,"age":9000,"hp":{"cur":1,"max":2,"pct":50}}""") is { Live: false }, "old push is not live");
         check(VitalsReading.Parse("not json") is null, "garbage is null");
+
+        var hold = new MWatch.Aura.VitalsHold();
+        hold.Fill(v!, 1000);
+        var gap = v! with { Hp = null, ExpCur = null, ExpPct = null };
+        check(hold.Fill(gap, 9000) is { Hp.Cur: 4210, ExpCur: 123456789 }, "an unread value is held");
+        check(hold.Fill(gap, 11001) is { Hp: null, ExpPct: null, Mp.Cur: 812 }, "a held value is dropped after ten seconds");
+        hold.Fill(v!, 20000); hold.Fill(v! with { Sharing = false }, 20100);
+        check(hold.Fill(gap, 20200) is { Hp: null }, "a stopped share drops held values");
     }
 }

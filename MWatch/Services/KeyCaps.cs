@@ -31,6 +31,17 @@ public static class KeyCaps
     /// <summary>Blue keys in the game's keyboard window: Esc, F1..F12, Scroll Lock and the arrows. Every other key is red.</summary>
     public static bool IsBlue(string name) => name is "Esc" or "Slk" or "Up" or "Down" or "Left" or "Right" || (name.Length is 2 or 3 && name[0] == 'F' && name[1..].All(char.IsDigit));
 
+    /// <summary>The picture is an opaque tile; the grey plate round the key is cut away so it follows the key's own shape.</summary>
+    private static Bitmap Shaped(Bitmap src)
+    {
+        var rect = new Rectangle(0, 0, src.Width, src.Height); var o = new Bitmap(src.Width, src.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        var from = src.LockBits(rect, System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        var px = new byte[src.Width * src.Height * 4]; System.Runtime.InteropServices.Marshal.Copy(from.Scan0, px, 0, px.Length); src.UnlockBits(from);
+        var cut = PixelShape.Shape(px, src.Width, src.Height, [0x585E6D, 0x262A34]);
+        var to = o.LockBits(rect, System.Drawing.Imaging.ImageLockMode.WriteOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        System.Runtime.InteropServices.Marshal.Copy(cut, 0, to.Scan0, cut.Length); o.UnlockBits(to); src.Dispose(); return o;
+    }
+
     /// <summary>The key's 1x picture when it is loaded; null while it is being fetched or when the hub has none (the caller draws the old key).</summary>
     public static Bitmap? Get(string key)
     {
@@ -46,7 +57,7 @@ public static class KeyCaps
                     using var http = new HttpClient { BaseAddress = HubClient.Base, Timeout = TimeSpan.FromSeconds(3) };
                     var bytes = await http.GetByteArrayAsync($"data/sprites/keycaps/x1/{id}.png");
                     using var ms = new MemoryStream(bytes); using var tmp = new Bitmap(ms);
-                    Cache[id] = new Bitmap(tmp);
+                    Cache[id] = Shaped(new Bitmap(tmp));
                 }
                 catch { /* hub off or no such key: asked again after 15 s */ }
             });
