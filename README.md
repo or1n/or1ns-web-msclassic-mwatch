@@ -33,13 +33,13 @@ The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to
 
 ### More screenshots
 
-<img src="docs/screenshots/mwatch-01.png" width="490" alt="MWatch window">
+<img src="docs/screenshots/mwatch-01.png" width="440" alt="MWatch, Buffs tab"> <img src="docs/screenshots/mwatch-02.png" width="440" alt="MWatch, Vitals tab">
+
+<img src="docs/screenshots/mwatch-03.png" width="440" alt="MWatch, Sessions tab">
 
 <img src="docs/panel.png" width="900" alt="The vitals panel">
 
 <img src="docs/screenshots/mwatch-watched-strip.png" width="420" alt="The status bar that is read">
-
-<img src="docs/screenshots/mwatch-tray-menu.png" width="260" alt="Tray menu">
 
 ## How it is built
 

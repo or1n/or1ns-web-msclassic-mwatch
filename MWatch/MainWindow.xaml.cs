@@ -218,4 +218,8 @@ public sealed partial class MainWindow : Window
         public bool CanExecute(object? parameter) => true;
         public void Execute(object? parameter) => run();
     }
+
+    // the flyout stays inside the window, so the list scrolls within whatever height the open tab gives
+    private void OnSettingsOpening(object? sender, object e) =>
+        SettingsScroll.MaxHeight = System.Math.Clamp(Root.ActualHeight - 96, 160, 620);
 }
