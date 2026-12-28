@@ -2,6 +2,8 @@
 
 **The Windows companion of [Maple Watch](https://github.com/or1n/or1ns-web-msclassic-maple-watch): it draws your alerts and panel over MapleStory and plays the sounds**
 
+Maple Watch is a web page, and a web page cannot draw over a Windows program. MWatch is what puts the live overlay on the game itself.
+
 ![.NET 10](https://img.shields.io/badge/.NET_10-512BD4?style=flat-square&logo=dotnet&logoColor=white) ![C#](https://img.shields.io/badge/C%23-512BD4?style=flat-square) ![WinUI 3](https://img.shields.io/badge/WinUI_3-0078D4?style=flat-square&logo=windows&logoColor=white) [![Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue?style=flat-square)](LICENSE)
 
 [What it does](#what-it-does) · [Features](#features) · [How it is built](#how-it-is-built) · [Install](#install) · [Security](#security) · [Credits](#credits-and-licence)
@@ -60,7 +62,7 @@ The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to
 | **App** | C# on .NET 10 with WinUI 3, unpackaged and self-contained |
 | **Logic** | Pure overlay rules in `MWatch/Services/Aura/Core`, ported from the web app |
 | **Data** | The design is saved on the Maple Watch hub, not in MWatch, so the hub has to be running |
-| **Network** | Talks only to the local hub on 127.0.0.1:8770 |
+| **Network** | Talks only to the hub on localhost |
 | **Quality** | `dotnet run --project MWatch.Tests`, checked against the web app's vectors, from a checkout of the [suite](https://github.com/or1n/or1ns-web-apps) |
 
 ## Install
@@ -80,7 +82,7 @@ Every version is a GitHub release with the app as a zip. On launch the installed
 - The game window is picked by its program, `MapleStory.exe` in the `maplestorycw` folder, plus the title text in the settings; a title alone never counts. Another program can be named in the settings, and the window picked is shown there. Windows is asked for the program's path; the game is not opened.
 - The overlays sit directly above the game window: whatever covers the game covers them too. MWatch only restacks its own windows and listens to Windows events out of context. Exclusive fullscreen hides any overlay window; use windowed or borderless.
 - Alerts are drawn in MWatch's own see-through, click-through window that never takes focus.
-- It talks only to the local hub on 127.0.0.1:8770.
+- It talks only to the hub on localhost.
 
 ### Key sender (off by default)
 

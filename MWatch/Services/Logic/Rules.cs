@@ -140,6 +140,35 @@ public static class TokenPaths
     }
 }
 
+/// <summary>Where the hub is: MSC_HUB_ORIGIN, else this PC on the port the user chose (ports.json, written by the tray), else 8770.</summary>
+public static class HubAddress
+{
+    public const int DefaultPort = 8770;
+    /// <summary>SUITE_PORTS_FILE alone when set, else ports.json in every folder the write token is looked for in.</summary>
+    public static IEnumerable<string> PortFiles(string? envFile, string? envRoot, string baseDir)
+    {
+        if (envFile is { Length: > 0 }) return [envFile];
+        return TokenPaths.Candidates(envRoot, baseDir).Select(t => Path.Combine(Path.GetDirectoryName(t)!, "ports.json"));
+    }
+
+    /// <summary>The "msclassic" entry when it is a whole number 1024 to 65535; a missing or broken file means the default.</summary>
+    public static int Port(IEnumerable<string> files)
+    {
+        try
+        {
+            if (files.FirstOrDefault(File.Exists) is not { } file) return DefaultPort;
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(file));   // ReadAllText drops a BOM
+            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object && doc.RootElement.TryGetProperty("msclassic", out var v)
+                && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetDouble(out var d) && d is >= 1024 and <= 65535 && d == Math.Floor(d)) return (int)d;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException) { }
+        return DefaultPort;
+    }
+
+    public static Uri Resolve(string? envOrigin, string? envFile, string? envRoot, string baseDir) =>
+        new((envOrigin is { Length: > 0 } ? envOrigin : "http://127.0.0.1:" + Port(PortFiles(envFile, envRoot, baseDir))).TrimEnd('/') + "/");
+}
+
 /// <summary>Which of the two overlay switches rules an element.</summary>
 public static class ElementSwitches
 {

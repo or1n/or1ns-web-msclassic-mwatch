@@ -127,6 +127,16 @@ internal static class AuditTests
             File.WriteAllText(Path.Combine(app, TokenPaths.DataRootFile), Path.Combine(dir, "data") + Environment.NewLine);
             ok(TokenPaths.Candidates(null, app).First() == Path.Combine(dir, "data", "write-token"), "the installed app follows data-root.txt", "");
             ok(TokenPaths.Candidates("x", app).Single() == Path.Combine("x", "write-token"), "MSC_DATA_ROOT wins", "");
+            // P13: the hub's port
+            var data = Directory.CreateDirectory(Path.Combine(dir, "data")).FullName;
+            var ports = Path.Combine(data, "ports.json");
+            ok(HubAddress.Resolve(null, null, null, app).Port == 8770, "no ports.json: the default port", "");
+            File.WriteAllText(ports, "{\"msclassic\": 8771}", new System.Text.UTF8Encoding(true));
+            ok(HubAddress.Resolve(null, null, null, app).Port == 8771 && HubAddress.Resolve(null, null, data, app).Port == 8771, "ports.json is read, with a BOM", "");
+            ok(HubAddress.Resolve("http://example.test:9000/", null, null, app).Port == 9000 && HubAddress.Resolve("", null, null, app).Port == 8771, "MSC_HUB_ORIGIN wins, empty is unset", "");
+            ok(HubAddress.Resolve(null, Path.Combine(dir, "none.json"), null, app).Port == 8770, "SUITE_PORTS_FILE replaces the search", "");
+            foreach (var bad in new[] { "{\"msclassic\": 80}", "{\"msclassic\": 70000}", "{\"msclassic\": \"8771\"}", "{\"msclassic\": 8771.5}", "[1]", "{" })
+            { File.WriteAllText(ports, bad); ok(HubAddress.Resolve(null, null, null, app).Port == 8770, "a bad ports.json: the default port", bad); }
             var f = Path.Combine(dir, "s.json"); SafeFile.Write(f, "one"); SafeFile.Write(f, "two");
             ok(File.ReadAllText(f) == "two" && Directory.GetFiles(dir, "*.tmp").Length == 0, "a file is swapped in whole", "");
             SafeFile.SetAside(f);

@@ -29,7 +29,7 @@
       "nodes": [
         {
           "id": "n2",
-          "title": "Hub :8770",
+          "title": "Local hub",
           "role": "component",
           "row": 0,
           "lines": [

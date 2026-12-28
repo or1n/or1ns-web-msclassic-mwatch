@@ -11,8 +11,9 @@ namespace MWatch.Services;
 /// </summary>
 public sealed class HubClient : IAsyncDisposable
 {
-    /// <summary>Where the hub is. MSC_HUB_ORIGIN overrides it (a domain or another port later); the default is this PC.</summary>
-    public static readonly Uri Base = new((Environment.GetEnvironmentVariable("MSC_HUB_ORIGIN") ?? "http://127.0.0.1:8770").TrimEnd('/') + "/");
+    /// <summary>Where the hub is (read once at start; see HubAddress). MSC_HUB_ORIGIN overrides it (a domain later).</summary>
+    public static readonly Uri Base = HubAddress.Resolve(Environment.GetEnvironmentVariable("MSC_HUB_ORIGIN"),
+        Environment.GetEnvironmentVariable("SUITE_PORTS_FILE"), Environment.GetEnvironmentVariable("MSC_DATA_ROOT"), AppContext.BaseDirectory);
     /// <summary>Base without the trailing slash, for building address strings.</summary>
     public static string Origin => Base.GetLeftPart(UriPartial.Authority);
     private readonly HttpClient _http = new() { BaseAddress = Base, Timeout = TimeSpan.FromSeconds(3) };
