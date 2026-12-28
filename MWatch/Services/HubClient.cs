@@ -7,7 +7,7 @@ namespace MWatch.Services;
 
 /// <summary>
 /// The link to the local MSClassic hub (127.0.0.1 only). One long Server-Sent Events stream brings every change of the Maple Watch page,
-/// the start-key arming and the alerts at once; small POSTs send commands back. If the hub is not running it retries every second.
+/// and the alerts at once; small POSTs send commands back. If the hub is not running it retries every second.
 /// </summary>
 public sealed class HubClient : IAsyncDisposable
 {
@@ -21,7 +21,6 @@ public sealed class HubClient : IAsyncDisposable
     private Task? _loop;
 
     public event Action<PageState>? State;
-    public event Action<ArmInfo>? Arm;
     public event Action<OverlayAlert>? Alert;
     public event Action<bool>? Connected;
     public event Action<OverlayDesign>? Design;
@@ -141,7 +140,6 @@ public sealed class HubClient : IAsyncDisposable
             switch (ev)
             {
                 case "state": if (JsonSerializer.Deserialize(data, Json.Default.PageState) is { } s) State?.Invoke(s); break;
-                case "arm": if (JsonSerializer.Deserialize(data, Json.Default.ArmInfo) is { } a) Arm?.Invoke(a); break;
                 case "alert": if (JsonSerializer.Deserialize(data, Json.Default.OverlayAlert) is { } al) Alert?.Invoke(al); break;
                 case "design": if (JsonSerializer.Deserialize(data, Json.Default.OverlayDesign) is { } d) Design?.Invoke(d); break;
                 case "overlayconfig": { using var od = JsonDocument.Parse(data); if (od.RootElement.TryGetProperty("rev", out var rv) && rv.ValueKind == JsonValueKind.Number && rv.GetInt32() != ElementRev) _ = ReloadElementsAsync(false); break; }
@@ -182,11 +180,7 @@ public sealed class HubClient : IAsyncDisposable
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { return false; }
     }
 
-    public Task<bool> CommandAsync(string cmd, int? i = null) =>
-        PostAsync("api/mwatch/command", i is null ? $"{{\"cmd\":\"{cmd}\"}}" : $"{{\"cmd\":\"{cmd}\",\"i\":{i}}}");
-    public Task<bool> PressAsync() => PostAsync("api/mwatch/press", "{}");
     public Task<bool> TestAlertAsync() => PostAsync("api/overlay/alert", "{\"text\":\"Recast Test\"}");
-    public Task<bool> OpenFolderAsync(string? session) => PostAsync("api/mwatch/open", $"{{\"session\":\"{JsonEncodedText.Encode(session ?? "")}\"}}");
 
     public async Task<string?> HotkeysConfigAsync()
     {

@@ -226,6 +226,10 @@ using (var cov = JsonDocument.Parse(File.ReadAllText(Path.Combine(tdir, "cover-v
 
 MWatch.Tests.AuditTests.Run((ok, name, detail) => Check(ok, name, detail));
 {
+    var main = CoverGeometry.Rects(new CoverSpec(true, true, true, "game", "", true, 0, 0, new CoverAt(1025.0 / 1920, 1051.0 / 1080, 1.0 / 1080, 38, true)), 1920, 1080);
+    Check(Near(main[1].X, 1000) && Near(main[1].Y, 1062) && Near(main[1].W, 116) && Near(main[0].X + main[0].W, 1116), "cover: newer bottom bar");
+}
+{
     var mine = new Version(0, 0, 38, 0);
     Check(MWatch.Services.UpdateCheck.Newer(mine, "v0.0.39") && MWatch.Services.UpdateCheck.Newer(mine, "v0.1.0"), "update: newer release");
     Check(!MWatch.Services.UpdateCheck.Newer(mine, "v0.0.38") && !MWatch.Services.UpdateCheck.Newer(mine, "v0.0.9"), "update: same or older release");

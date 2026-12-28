@@ -132,7 +132,7 @@ public sealed record ElementDoc(int Rev, int ParseFps, int RefW, int RefH, IRead
     {
         var a = J.Obj(c, "at"); string img = J.Str(c, "image", "", 60001);
         if (img.Length > 60000 || !img.StartsWith("data:image/png;base64,", StringComparison.Ordinal)) img = "";
-        var at = J.Num(a, "unit", 0) > 0 ? new CoverAt(J.Num(a, "x", 0, 1, 0), J.Num(a, "y", 0, 1, 0), J.Num(a, "unit", 0.0002, 0.05, 1.0 / 768), (int)Math.Round(J.Num(a, "split", 0, 120, 20))) : null;
+        var at = J.Num(a, "unit", 0) > 0 ? new CoverAt(J.Num(a, "x", 0, 1, 0), J.Num(a, "y", 0, 1, 0), J.Num(a, "unit", 0.0002, 0.05, 1.0 / 768), (int)Math.Round(J.Num(a, "split", 0, 120, 20)), J.Bool(a, "main", false)) : null;
         return new CoverSpec(J.Bool(c, "bar", true), J.Bool(c, "number", true), J.Bool(c, "percent", true), J.Pick(c, "fill", ["game", "template", "image", "text"], "game"), img, J.Bool(c, "excludeCapture", true), (int)Math.Round(J.Num(c, "nx", -200, 200, 0)), (int)Math.Round(J.Num(c, "ny", -200, 200, 0)), at, J.Str(c, "template", "empty", 24));
     }
     public static readonly string[] InfoRowNames = ["perhour", "gained", "levelups", "ttl", "left", "session", "map"];

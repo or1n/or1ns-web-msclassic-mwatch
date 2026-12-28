@@ -4,12 +4,8 @@ using System.Text.Json.Serialization;
 namespace MWatch.Services;
 
 // What the Maple Watch page reports (POST /api/mwatch/state), as the hub relays it.
-public sealed record BuffInfo(int I, string Name, bool Learned, int Duration, string? Cls, string? Status, string? Hotkey = null, string? Icon = null, bool Item = false, double? Left = null, double? Slot = null);
-public sealed record RecInfo(int I, string? Name, bool Armed, int Secs, int Frames, string? Session);
-public sealed record ReviewInfo(string? Name, int Frames, int Kept, string? Session);
-public sealed record RecConfig(string? Key, int Secs, int Every, bool AutoStop);
-public sealed record ArmInfo(string? Key, bool Armed);
-public sealed record PageState(string? Preset, bool Sharing, string? Count, List<BuffInfo>? Buffs, RecInfo? Rec, ReviewInfo? Review, RecConfig? Cfg, long At, long Seq, ArmInfo? Arm);
+public sealed record BuffInfo(int I, string Name, int Duration, string? Cls, string? Status, string? Hotkey = null, string? Icon = null, bool Item = false, double? Left = null, double? Slot = null);
+public sealed record PageState(string? Preset, bool Sharing, string? Count, List<BuffInfo>? Buffs, long At, long Seq);
 public sealed record OverlayAlert(long Id, string? Text, long At, string? Buff = null, string? Icon = null, string? Key = null, bool Hold = false, bool Clear = false);
 
 /// <summary>The alert design from Maple Watch's Alert design tab (data/overlay.json). Same fields as hub/web/overlay-render.mjs.</summary>
@@ -58,7 +54,6 @@ public sealed record LivePreview(bool On, OverlayDesign? Design, string? Buff, s
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true, NumberHandling = JsonNumberHandling.AllowReadingFromString)]
 [JsonSerializable(typeof(PageState))]
-[JsonSerializable(typeof(ArmInfo))]
 [JsonSerializable(typeof(KeyRequest))]
 [JsonSerializable(typeof(OverlayAlert))]
 [JsonSerializable(typeof(OverlayDoc))]

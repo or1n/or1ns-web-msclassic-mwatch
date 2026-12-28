@@ -10,54 +10,15 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="Root" RowDefinitions="Auto,*">
+    <Grid x:Name="Root" RowDefinitions="Auto,*,Auto">
         <!-- title bar: the content extends into it -->
-        <Grid Height="48" ColumnDefinitions="*,Auto,140">
+        <Grid Height="48" ColumnDefinitions="*,140">
             <!-- drag area -->
             <Grid x:Name="TitleBar" Padding="16,0,0,0" ColumnSpacing="12" ColumnDefinitions="Auto,Auto,*" Background="Transparent">
                 <Image Source="ms-appx:///Assets/haste.png" Width="18" Height="18" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="1" Text="MWatch" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="2" Text="Companion for Maple Watch" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
             </Grid>
-            <!-- layout: scale and light / dark, always at hand -->
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <FontIcon Glyph="&#xE71E;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" ToolTipService.ToolTip="Scale of the whole app (on top of the Windows display scale)" />
-                <Slider x:Name="ScaleSlider" Width="120" Minimum="70" Maximum="160" StepFrequency="5" SmallChange="5" LargeChange="10" Value="{x:Bind Vm.ZoomPct, Mode=TwoWay}" VerticalAlignment="Center" AutomationProperties.Name="App scale" />
-                <TextBlock Text="{x:Bind Vm.ZoomText, Mode=OneWay}" Width="40" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
-                <Button x:Name="ThemeButton" Click="ThemeButton_Click" Padding="8,4" ToolTipService.ToolTip="{x:Bind Vm.ThemeText, Mode=OneWay}" AutomationProperties.Name="Light or dark">
-                    <FontIcon Glyph="{x:Bind Vm.ThemeGlyph, Mode=OneWay}" FontSize="14" />
-                </Button>
-                <Button x:Name="SettingsButton" Padding="8,4" ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings">
-                    <FontIcon Glyph="&#xE713;" FontSize="14" />
-                    <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedRight">
-                            <ScrollViewer MaxHeight="620" Width="480" VerticalScrollBarVisibility="Auto">
-                                <StackPanel Spacing="10" Padding="0,0,12,0">
-                                    <TextBlock Text="Settings" Style="{StaticResource SubtitleTextBlockStyle}" />
-                                    <!-- connection and game window -->
-                                    <AutoSuggestBox x:Name="TitleBox" Header="Window title contains" Text="{x:Bind Vm.WindowTitle, Mode=OneWay}" LostFocus="TitleBox_LostFocus" PlaceholderText="MapleStory"
-                                        QueryIcon="Refresh" TextChanged="TitleBox_TextChanged" QuerySubmitted="TitleBox_QuerySubmitted" GotFocus="TitleBox_GotFocus" MaxWidth="460" HorizontalAlignment="Left" />
-                                    <TextBox x:Name="ExeBox" Header="Game program (empty = MapleStory Classic, automatic)" Text="{x:Bind Vm.GameExe, Mode=TwoWay}" PlaceholderText="MapleStory.exe or folder\MapleStory.exe" MaxWidth="460" HorizontalAlignment="Left" MinWidth="460" />
-                                    <ToggleSwitch Header="Show alerts over the game" IsOn="{x:Bind Vm.OverlayOn, Mode=TwoWay}" OnContent="On" OffContent="Off" />
-                                    <HyperlinkButton NavigateUri="https://github.com/or1n/or1ns-web-apps/issues/new?labels=bug&amp;title=MWatch%3A%20" ToolTipService.ToolTip="Opens a new GitHub issue">
-                            <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xEBE8;" FontSize="14" /><TextBlock Text="Report bug" /></StackPanel>
-                        </HyperlinkButton>
-                        <ToggleSwitch Header="MapleStory cursor" IsOn="{x:Bind Vm.MapleCursorOn, Mode=TwoWay}" />
-                        <ToggleSwitch Header="Start with Windows (in the tray)" IsOn="{x:Bind Vm.StartWithWindows, Mode=TwoWay}" />
-                        <ToggleSwitch Header="Closing the window keeps MWatch in the tray" IsOn="{x:Bind Vm.CloseToTray, Mode=TwoWay}" />
-                        <ToggleSwitch Header="Key sender (off by default)" IsOn="{x:Bind Vm.KeySendOn, Mode=TwoWay}" />
-                        <TextBox Header="Allowed rule ids (comma separated)" PlaceholderText="copy an id from the log below" Text="{x:Bind Vm.KeyRulesText, Mode=TwoWay}" />
-                        <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind Vm.KeyLog, Mode=OneWay}" />
-                        <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   Text="Key sender: a press is sent only when this switch is on, the rule is listed above, the game is the window in front, and the limits allow it (1 s per rule, 20 a minute). Ctrl+Shift+Pause switches it off at once. Software-injected input is visible to the game and may be filtered." />
-                        <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                   Text="How it stays safe: the screen is read by the Maple Watch page from the window you share (Windows screen capture, with your consent). MWatch never opens or reads the game process, never injects, hooks or sends clicks, and sends a key only through the opt-in key sender above. It also receives a copy of your own key presses (Raw Input) to start a recording, and draws alerts in its own click-through window." />
-                                </StackPanel>
-                            </ScrollViewer>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-            </StackPanel>
         </Grid>
 
         <Viewbox x:Name="Scaler" Grid.Row="1" Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
@@ -72,16 +33,8 @@
 
                 <InfoBar IsOpen="{x:Bind Vm.HasActionError, Mode=TwoWay}" Severity="Error" Title="That did not work" Message="{x:Bind Vm.ActionError, Mode=OneWay}" />
 
-                <InfoBar IsOpen="{x:Bind Vm.NeedsElevation, Mode=OneWay}" IsClosable="False" Severity="Warning"
-                         Title="Your key presses are hidden from MWatch"
-                         Message="MapleStory runs as administrator, so Windows hides its key presses from programs that do not. Restart MWatch as administrator so it can see your start key. MWatch only reads your key; it sends a key press to the game only through the key sender, which is off unless you switch it on.">
-                    <InfoBar.ActionButton>
-                        <Button Style="{StaticResource MapleButton}" Content="Restart as administrator" Command="{x:Bind Vm.RestartElevatedCommand}" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
-
-                <!-- four status cards -->
-                <Grid ColumnSpacing="12" RowSpacing="12" x:Name="StatusGrid" ColumnDefinitions="*,*,*,*">
+                <!-- three status cards -->
+                <Grid ColumnSpacing="12" RowSpacing="12" x:Name="StatusGrid" ColumnDefinitions="*,*,*">
                     <Border Style="{StaticResource Card}">
                         <StackPanel Spacing="4">
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -107,15 +60,6 @@
                                 <TextBlock Text="Game window" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             </StackPanel>
                             <TextBlock Text="{x:Bind Vm.GameText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                    </Border>
-                    <Border Grid.Column="3" Style="{StaticResource Card}">
-                        <StackPanel Spacing="4">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Ellipse Width="10" Height="10" Fill="{x:Bind local:MainWindow.Light(Vm.KeyOk), Mode=OneWay}" />
-                                <TextBlock Text="Start key" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            </StackPanel>
-                            <TextBlock Text="{x:Bind Vm.KeyText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -146,7 +90,7 @@
                             <TextBlock Text="Buffs" Style="{StaticResource SubtitleTextBlockStyle}" />
                             <TextBlock Grid.Column="1" Text="{x:Bind Vm.Count, Mode=OneWay}" Style="{StaticResource TitleTextBlockStyle}" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                         </Grid>
-                        <ListView Grid.Row="1" ItemsSource="{x:Bind Vm.Buffs}" SelectedItem="{x:Bind Vm.Selected, Mode=TwoWay}" SelectionMode="Single" MaxHeight="320">
+                        <ListView Grid.Row="1" ItemsSource="{x:Bind Vm.Buffs}" SelectionMode="None" MaxHeight="320">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="vm:BuffRow">
                                     <Grid ColumnDefinitions="40,*,Auto,160" ColumnSpacing="12" Padding="0,6">
@@ -155,7 +99,7 @@
                                         </Border>
                                         <TextBlock Grid.Column="1" Text="{x:Bind Name, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2" Text="{x:Bind Status, Mode=OneWay}" Foreground="{x:Bind local:MainWindow.ToneBrush(Tone), Mode=OneWay}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="3" Text="{x:Bind Recorded, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+                                        <TextBlock Grid.Column="3" Text="{x:Bind Info, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" />
                                     </Grid>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
@@ -164,27 +108,6 @@
                     </Grid>
                 </Border>
 
-                <!-- recording -->
-                <Border Style="{StaticResource Card}">
-                    <StackPanel Spacing="10">
-                        <TextBlock Text="Recording" Style="{StaticResource SubtitleTextBlockStyle}" />
-                        <TextBlock Text="{x:Bind Vm.RecTitle, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Text="{x:Bind Vm.RecDetail, Mode=OneWay}" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <ProgressBar Value="{x:Bind Vm.RecProgress, Mode=OneWay}" Maximum="100" IsIndeterminate="{x:Bind Vm.RecArmed, Mode=OneWay}" Visibility="{x:Bind local:MainWindow.Show(Vm.RecBusy), Mode=OneWay}" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Style="{StaticResource AccentButtonStyle}" Command="{x:Bind Vm.RecordCommand}" ToolTipService.ToolTip="Record the buff selected above">
-                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE7C8;" FontSize="14" /><TextBlock Text="Record selected" /></StackPanel>
-                            </Button>
-                            <Button Command="{x:Bind Vm.StopCommand}">
-                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE71A;" FontSize="14" /><TextBlock Text="{x:Bind Vm.StopLabel, Mode=OneWay}" /></StackPanel>
-                            </Button>
-                            <Button Command="{x:Bind Vm.OpenRecordingsCommand}">
-                                <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE838;" FontSize="14" /><TextBlock Text="Open recordings" /></StackPanel>
-                            </Button>
-                        </StackPanel>
-                        <TextBlock Text="{x:Bind Vm.CfgText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" />
-                    </StackPanel>
-                </Border>
 
                 </StackPanel></PivotItem>
                 <PivotItem Header="Vitals"><StackPanel Spacing="16">
@@ -243,5 +166,50 @@
 
             </StackPanel>
         </Viewbox>
+
+        <!-- footer: on every tab. Left: settings, app size, light / dark. Right: the version. -->
+        <Grid x:Name="Footer" Grid.Row="2" Height="48" Padding="12,0,16,0" ColumnDefinitions="Auto,*,Auto">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Button x:Name="SettingsButton" Padding="8,4" ToolTipService.ToolTip="Settings" AutomationProperties.Name="Settings">
+                    <FontIcon Glyph="&#xE713;" FontSize="14" />
+                    <Button.Flyout>
+                        <Flyout Placement="TopEdgeAlignedLeft">
+                            <ScrollViewer MaxHeight="620" Width="480" VerticalScrollBarVisibility="Auto">
+                                <StackPanel Spacing="10" Padding="0,0,12,0">
+                                    <TextBlock Text="Settings" Style="{StaticResource SubtitleTextBlockStyle}" />
+                                    <TextBlock Text="Game and alerts" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <!-- connection and game window -->
+                                    <AutoSuggestBox x:Name="TitleBox" Header="Window title contains" Text="{x:Bind Vm.WindowTitle, Mode=OneWay}" LostFocus="TitleBox_LostFocus" PlaceholderText="MapleStory"
+                                        QueryIcon="Refresh" TextChanged="TitleBox_TextChanged" QuerySubmitted="TitleBox_QuerySubmitted" GotFocus="TitleBox_GotFocus" MaxWidth="460" HorizontalAlignment="Left" />
+                                    <TextBox x:Name="ExeBox" Header="Game program (empty = MapleStory Classic, automatic)" Text="{x:Bind Vm.GameExe, Mode=TwoWay}" PlaceholderText="MapleStory.exe or folder\MapleStory.exe" MaxWidth="460" HorizontalAlignment="Left" MinWidth="460" />
+                                    <ToggleSwitch Header="Show alerts over the game" IsOn="{x:Bind Vm.OverlayOn, Mode=TwoWay}" OnContent="On" OffContent="Off" />
+                                    <HyperlinkButton NavigateUri="https://github.com/or1n/or1ns-web-apps/issues/new?labels=bug&amp;title=MWatch%3A%20" ToolTipService.ToolTip="Opens a new GitHub issue">
+                            <StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xEBE8;" FontSize="14" /><TextBlock Text="Report bug" /></StackPanel>
+                        </HyperlinkButton>
+                        <ToggleSwitch Header="MapleStory cursor" IsOn="{x:Bind Vm.MapleCursorOn, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Start with Windows (in the tray)" IsOn="{x:Bind Vm.StartWithWindows, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Closing the window keeps MWatch in the tray" IsOn="{x:Bind Vm.CloseToTray, Mode=TwoWay}" />
+                        <ToggleSwitch Header="Key sender (off by default)" IsOn="{x:Bind Vm.KeySendOn, Mode=TwoWay}" />
+                        <TextBox Header="Allowed rule ids (comma separated)" PlaceholderText="copy an id from the log below" Text="{x:Bind Vm.KeyRulesText, Mode=TwoWay}" />
+                        <TextBlock TextWrapping="Wrap" IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}" Text="{x:Bind Vm.KeyLog, Mode=OneWay}" />
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="Key sender: a press is sent only when this switch is on, the rule is listed above, the game is the window in front, and the limits allow it (1 s per rule, 20 a minute). Ctrl+Shift+Pause switches it off at once. Software-injected input is visible to the game and may be filtered." />
+                        <TextBlock TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Text="How it stays safe: the screen is read by the Maple Watch page from the window you share (Windows screen capture, with your consent). MWatch never opens or reads the game process, never injects, hooks or sends clicks, and sends a key only through the opt-in key sender above. Alerts are drawn in its own click-through window." />
+                                    <TextBlock Text="About" Style="{StaticResource BodyStrongTextBlockStyle}" Margin="0,8,0,0" />
+                                    <TextBlock x:Name="AboutText" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+                <Slider x:Name="ScaleSlider" Width="160" Minimum="70" Maximum="160" StepFrequency="5" SmallChange="5" LargeChange="10" VerticalAlignment="Center" Value="{x:Bind Vm.ZoomPct, Mode=TwoWay}" ToolTipService.ToolTip="Size of the app, on top of the Windows display scale" AutomationProperties.Name="Size of the app" />
+                <TextBlock Text="{x:Bind Vm.ZoomText, Mode=OneWay}" Width="44" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
+                <Button x:Name="ThemeButton" Padding="8,4" Click="ThemeButton_Click" ToolTipService.ToolTip="{x:Bind Vm.ThemeText, Mode=OneWay}" AutomationProperties.Name="{x:Bind Vm.ThemeText, Mode=OneWay}">
+                    <FontIcon Glyph="{x:Bind Vm.ThemeGlyph, Mode=OneWay}" FontSize="14" />
+                </Button>
+            </StackPanel>
+            <TextBlock x:Name="VersionText" Grid.Column="2" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+        </Grid>
     </Grid>
 </Window>

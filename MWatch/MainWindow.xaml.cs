@@ -12,7 +12,6 @@ public sealed partial class MainWindow : Window
 {
     public MainViewModel Vm { get; }
     private readonly IntPtr _hwnd;
-    private readonly KeyWatcher _keys;
     private readonly TaskbarIcon _tray;
     private bool _exiting;
 
@@ -20,20 +19,18 @@ public sealed partial class MainWindow : Window
     {
         Vm = vm;
         InitializeComponent();
+        var version = typeof(MainWindow).Assembly.GetName().Version?.ToString(3);
+        VersionText.Text = "MWatch v" + version;   // footer, on every tab
+        AboutText.Text = $"MWatch v{version}: the Windows companion of Maple Watch. Apache 2.0, by or1n. Game pictures belong to Nexon.";
         _hwnd = WindowNative.GetWindowHandle(this);
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleBar);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "mwatch.ico"));
-        // a fixed size from the content: the Windows display scale times the app scale (title bar slider); not resizable
+        // a fixed size from the content: the Windows display scale times the app scale (footer slider); not resizable
         _dpi = Win32.GetDpiForWindow(_hwnd) / 96.0; if (_dpi <= 0) _dpi = 1;
         if (AppWindow.Presenter is OverlappedPresenter p) { p.IsResizable = false; p.IsMaximizable = false; }
         FitWindow(true);
-
-        // the start key: Raw Input to this window, also while the game has focus
-        _keys = new KeyWatcher(_hwnd);
-        _keys.Pressed += () => DispatcherQueue.TryEnqueue(Vm.OnStartKey);
-        Vm.Keys = _keys;
 
         // tray icon with a native menu at the pointer
         var menu = new Cmd(ShowMenu);
@@ -46,7 +43,7 @@ public sealed partial class MainWindow : Window
         {
             if (!_exiting && Vm.CloseToTray) { e.Cancel = true; AppWindow.Hide(); }
         };
-        Closed += (_, _) => { _keys.Dispose(); _tray.Dispose(); };
+        Closed += (_, _) => _tray.Dispose();
         Body.SizeChanged += (_, _) => FitWindow(false);
         Vm.LookChanged += ApplyLook;
         Root.Loaded += (_, _) => ApplyLook();
@@ -69,9 +66,9 @@ public sealed partial class MainWindow : Window
         double z = Vm.ZoomFactor * _dpi;
         var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
         // when the screen is too small, shrink the whole app to fit rather than cut it
-        double fit = Math.Min(1, Math.Min(area.Width / (1000 * z), (area.Height - 48 * _dpi) / (contentH * z)));
-        int w = (int)Math.Ceiling(1000 * z * fit), h = (int)Math.Ceiling(48 * _dpi + contentH * z * fit);
-        Scaler.Width = w / _dpi; Scaler.Height = (h - 48 * _dpi) / _dpi;
+        double fit = Math.Min(1, Math.Min(area.Width / (1000 * z), (area.Height - 96 * _dpi) / (contentH * z)));
+        int w = (int)Math.Ceiling(1000 * z * fit), h = (int)Math.Ceiling(96 * _dpi + contentH * z * fit);
+        Scaler.Width = w / _dpi; Scaler.Height = (h - 96 * _dpi) / _dpi;
         // a pixel or two of layout rounding must not resize the window: every resize redraws the whole window
         if (!center && Math.Abs(w - _lastW) <= 2 && Math.Abs(h - _lastH) <= 2) return;
         _lastW = w; _lastH = h;
@@ -163,7 +160,6 @@ public sealed partial class MainWindow : Window
             ("Test alert", () => Vm.TestAlertCommand.Execute(null)),
             ($"Reset session counters ({Vm.ResetKeyLabel})", () => Vm.ResetSessionCommand.Execute(null)),
             ($"Pause / resume session ({Vm.PauseKeyLabel})", () => Vm.TogglePauseCommand.Execute(null)),
-            ("Open recordings", () => Vm.OpenRecordingsCommand.Execute(null)),
             ("Report bug", () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/or1n/or1ns-web-apps/issues/new?labels=bug&title=MWatch%3A%20") { UseShellExecute = true })),
             ("", () => { }),
             ("Exit", ExitApp),

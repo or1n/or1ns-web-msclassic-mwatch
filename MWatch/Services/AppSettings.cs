@@ -4,7 +4,7 @@ using Microsoft.Win32;
 
 namespace MWatch.Services;
 
-/// <summary>MWatch's own settings, in %APPDATA%\MWatch\settings.json. Everything about buffs and recordings lives in the web app.</summary>
+/// <summary>MWatch's own settings, in %APPDATA%\MWatch\settings.json. Everything about buffs lives in the web app.</summary>
 public sealed class AppSettings
 {
     public string WindowTitle { get; set; } = "MapleStory";

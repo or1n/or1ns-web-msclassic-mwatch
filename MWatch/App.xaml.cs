@@ -24,11 +24,6 @@ public partial class App : Application
     {
         _single = new Mutex(true, InstanceName, out bool first);
         _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceName + ".show");
-        // a restart as administrator waits for the old copy to close
-        if (!first && Environment.GetCommandLineArgs().Contains("--elevated"))
-        {
-            try { first = _single.WaitOne(8000); } catch (AbandonedMutexException) { first = true; }
-        }
         if (!first) { _showSignal.Set(); Exit(); return; }
 
         RegisterLink();

@@ -19,7 +19,7 @@ internal static class AuditTests
     private static ElementDoc Parse(string json) { using var d = JsonDocument.Parse(json); return ElementDoc.FromJson(d.RootElement); }
 
     private static string Vitals(double hp, bool sharing = true) => "{\"sharing\":" + (sharing ? "true" : "false") + ",\"age\":0,\"hp\":{\"pct\":" + hp.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}}";
-    private static PageState State(bool sharing, long at = 1) => new("p", sharing, "", [new BuffInfo(0, "Haste", true, 120, "on", "~100 s")], null, null, null, at, 1, null);
+    private static PageState State(bool sharing, long at = 1) => new("p", sharing, "", [new BuffInfo(0, "Haste", 120, "on", "~100 s")], at, 1);
 
     public static void Run(Action<bool, string, string> check)
     {
