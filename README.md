@@ -29,17 +29,23 @@ The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to
 | HP and MP alerts, buff alerts | Maple Watch, Alerts tab | MWatch |
 | Vitals panel and the EXP cover | Maple Watch, UI tab | MWatch |
 
-<img src="docs/screenshots/alert-hp.png" width="440" alt="HP alert over the game"> <img src="docs/screenshots/alert-mp.png" width="440" alt="MP alert over the game">
+<img src="docs/screenshots/alert-hp.png" width="328" alt="HP alert over the game"> <img src="docs/screenshots/alert-mp.png" width="328" alt="MP alert over the game">
 
-### More screenshots
+### The window
 
-<img src="docs/screenshots/mwatch-01.png" width="440" alt="MWatch, Buffs tab"> <img src="docs/screenshots/mwatch-02.png" width="440" alt="MWatch, Vitals tab">
+| Buffs | Vitals |
+| --- | --- |
+| <img src="docs/screenshots/mwatch-01.png" width="387" alt="MWatch, Buffs tab"> | <img src="docs/screenshots/mwatch-02.png" width="387" alt="MWatch, Vitals tab"> |
 
-<img src="docs/screenshots/mwatch-03.png" width="440" alt="MWatch, Sessions tab">
+### Sessions
+
+<img src="docs/screenshots/mwatch-03.png" width="387" alt="MWatch, Sessions tab">
+
+### The panel and what is read
 
 <img src="docs/panel.png" width="900" alt="The vitals panel">
 
-<img src="docs/screenshots/mwatch-watched-strip.png" width="420" alt="The status bar that is read">
+<img src="docs/screenshots/mwatch-watched-strip.png" width="264" alt="The status bar that is read">
 
 ## How it is built
 
@@ -82,9 +88,11 @@ A Maple Watch rule can ask for a key press (for example a potion at low HP). MWa
 - the limits allow it: 1 s per rule and 20 presses a minute (the hub applies the same limits before it forwards a request),
 - the key is a plain game key (letters, digits, F1-F12, Ctrl, Shift, Alt, Space, arrows, Ins/Del/Home/End/PgUp/PgDn).
 
-Every request, sent or refused, is written to the visible log in the settings (gear icon, top right; the main window keeps the tabs Buffs, Vitals and Sessions). **Ctrl+Shift+Pause** switches the sender off at once.
+Every request, sent or refused, is written to the visible log in the settings (gear icon, bottom left; the main window keeps the tabs Buffs, Vitals and Sessions). **Ctrl+Shift+Pause** switches the sender off at once.
 
 Be honest about what this is: software-injected input is visible to the game (Windows marks it as injected) and may be filtered or treated as a rule violation. Hardware-level simulation (a USB HID device) is out of scope. Use it only where the game's rules allow it, at your own risk.
+
+Report a problem through this repository's Issues page, without screen pictures that show your character or chat.
 
 ## Related
 
