@@ -41,6 +41,10 @@ The design is saved on the Maple Watch hub, not inside MWatch, so the hub has to
 
 <img src="docs/screenshots/mwatch-03.png" width="387" alt="MWatch, Sessions tab">
 
+### Tray menu
+
+<img src="docs/screenshots/mwatch-tray-menu.png" width="160" alt="MWatch tray menu">
+
 ### The panel and what is read
 
 <img src="docs/panel.png" width="900" alt="The vitals panel">
