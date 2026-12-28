@@ -119,10 +119,10 @@ public sealed class ElementOverlay : IDisposable
     private bool _excluded;
     private double SessionMs() => Feed.Vitals is { } v ? (v.SessionMs ?? v.ElapsedMs ?? 0) + (v.SessionStateText == "running" ? Environment.TickCount64 - Feed.VitalsAt : 0) : 0;
 
-    /// <summary>With an EXP cover that must not be captured, this window is left out of screen shares, so the reader still sees the EXP.</summary>
+    /// <summary>"Keep the overlay out of screen captures": the window is left out of screen shares, so the reader still sees the EXP under a cover.</summary>
     private void Capture(ElementDoc doc)
     {
-        bool want = doc.Elements.Any(e => e.On && e.Cover is { ExcludeCapture: true });
+        bool want = doc.ExcludeCapture;
         if (want == _excluded) return;
         if (SetWindowDisplayAffinity(_hwnd, want ? 0x11u : 0u)) _excluded = want;
     }

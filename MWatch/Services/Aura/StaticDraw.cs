@@ -4,11 +4,12 @@ using MWatch.Services;
 
 namespace MWatch.Aura;
 
-/// <summary>Draws the EXP cover (web/overlay-static.mjs): the empty part of the game's own status bar, a picture, or own words.</summary>
+/// <summary>Draws the EXP cover (web/overlay-static.mjs): a ready-made gauge, a picture, or own words over the game's own empty bar.</summary>
 internal static class StaticDraw
 {
-    // the bar behind the text line (canvas_backgrnd1 over backgrnd) from the row the text starts, and the empty gauge (canvas_gaugeBack)
-    private static readonly int[] Panel = [0x545b62, 0x50585e, 0x4c545a, 0x485157, 0x454d53, 0x414a4f, 0x3f474d, 0x3c454a, 0x394247, 0x363f45, 0x343d43, 0x323b40, 0x31393e];
+    // the panel behind EXP, one colour a bar row from row 38; flat under the gauge (web/overlay-static.mjs PANEL)
+    private static readonly int[] Panel = [0x767a7e, 0x737679, 0x6c7174, 0x63686b, 0x585d63, 0x4e565a, 0x485056, 0x444c53, 0x424a50, 0x3f474c, 0x3c4549, 0x394247, 0x363f45, 0x343d42, 0x323b40, 0x31393e];
+    private const int PanelRow = 38;
     private static readonly Color Trough = Color.FromArgb(204, 204, 204);
     private const string Frame = "/data/sprites/hud/gauge/frame-exp.png";
 
@@ -17,7 +18,6 @@ internal static class StaticDraw
         var c = d.El.Cover!; var rects = CoverGeometry.Rects(c, d.AreaW, d.AreaH); if (rects.Count == 0) return;
         double u = c.At!.Unit * d.AreaH; var state = g.Save();
         g.SmoothingMode = SmoothingMode.None; g.PixelOffsetMode = PixelOffsetMode.Half;
-        if (c.Fill == "template" && Template(g, c.Template, rects, u)) { g.Restore(state); return; }
         var all = new List<Rectangle>();
         foreach (var r in rects)
         {
@@ -27,21 +27,21 @@ internal static class StaticDraw
                 int rows = Math.Max(1, (int)Math.Round(r.H / u));
                 for (int i = 0; i < rows; i++)
                 {
-                    using var br = new SolidBrush(Color.FromArgb(unchecked((int)0xFF000000) | Panel[Math.Min(i, Panel.Length - 1)]));
+                    using var br = new SolidBrush(Color.FromArgb(unchecked((int)0xFF000000) | Panel[Math.Clamp(r.Row - PanelRow + i, 0, Panel.Length - 1)]));
                     var row = Snap(r.X, r.Y + i * r.H / rows, r.W, r.H / rows); g.FillRectangle(br, row.X, row.Y, row.Width, row.Height + 1);
                 }
                 continue;
             }
-            using (var t = new SolidBrush(Trough)) g.FillRectangle(t, box);
+            using (var under = new SolidBrush(Color.FromArgb(unchecked((int)0xFF000000) | Panel[^1]))) g.FillRectangle(under, box);
+            using (var t = new SolidBrush(Trough)) g.FillRectangle(t, Snap(r.X + u, r.Y + u, r.W - 2 * u, r.H - 2 * u));
             var f = Icons.Cached(Frame, out var known); if (!known) Icons.Warm([Frame]);
             if (f is null) continue;
-            const int cap = 4; int cw = (int)Math.Round(cap * u);
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
-            g.DrawImage(f, new Rectangle(box.X, box.Y, cw, box.Height), 0, 0, cap, f.Height, GraphicsUnit.Pixel);
-            g.DrawImage(f, new Rectangle(box.X + cw, box.Y, box.Width - 2 * cw, box.Height), cap, 0, f.Width - 2 * cap, f.Height, GraphicsUnit.Pixel);
-            g.DrawImage(f, new Rectangle(box.Right - cw, box.Y, cw, box.Height), f.Width - cap, 0, cap, f.Height, GraphicsUnit.Pixel);
+            g.DrawImage(f, box, 0, 0, f.Width, f.Height, GraphicsUnit.Pixel);
         }
-        if (c.Fill != "game")
+        // a ready-made cover is only the gauge; the number and percentage keep the game's own empty panel
+        if (c.Fill == "template") Template(g, c.Template, rects, u);
+        else
         {
             using var clip = new Region(Rectangle.Empty); foreach (var r in all) clip.Union(r); g.SetClip(clip, CombineMode.Intersect);
             var u0 = all.Aggregate(Rectangle.Union);

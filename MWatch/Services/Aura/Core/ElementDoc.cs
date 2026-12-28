@@ -29,6 +29,8 @@ public sealed record Area(double X, double Y, double W, double H, string Mode, b
 /// <summary>The overlay document v4 (docs/OVERLAY-UX.md section 12): groups of elements (alerts and panels), watch areas. Parsed with the same defaults and clamps as formulas/overlay-v4.mjs normalizeV4.</summary>
 public sealed record ElementDoc(int Rev, int ParseFps, int RefW, int RefH, IReadOnlyDictionary<string, Area> Areas, int IconPx, Group[] Groups, Element[] Elements)
 {
+    /// <summary>Overlay-wide: MWatch's element windows are left out of screen captures (formulas/overlay-v4.mjs excludeCapture).</summary>
+    public bool ExcludeCapture { get; init; }
     public const int MaxElements = 64, MaxGroups = 16, MaxOnly = 2;
     public static readonly string[] AreaNames = ["buff", "vitals", "hp", "mp", "exp", "map"];
     private static readonly Dictionary<string, Area> AreaDefaults = new()
@@ -78,7 +80,8 @@ public sealed record ElementDoc(int Rev, int ParseFps, int RefW, int RefH, IRead
                 if (groups.All(o => o.Id != x.Group)) x = x with { Group = x.IsPanel ? "vitals" : "alerts" };
                 els.Add(x);
             }
-        return new ElementDoc((int)J.Num(r, "rev", 0, 1e9, 0), (int)J.Num(r, "parseFps", 0), (int)J.Num(scr, "w", 320, 7680, 1920), (int)J.Num(scr, "h", 240, 4320, 1080), areas, (int)J.Num(w, "iconPx", 8, 128, 32), [.. groups], [.. els]);
+        return new ElementDoc((int)J.Num(r, "rev", 0, 1e9, 0), (int)J.Num(r, "parseFps", 0), (int)J.Num(scr, "w", 320, 7680, 1920), (int)J.Num(scr, "h", 240, 4320, 1080), areas, (int)J.Num(w, "iconPx", 8, 128, 32), [.. groups], [.. els])
+            { ExcludeCapture = J.Bool(r, "excludeCapture", els.Any(e => e.Cover is { ExcludeCapture: true })) };
     }
 
     private static Place ParsePlace(JsonElement p, Place? def = null) => new(AnchorBox.Index(J.Str(p, "anchor", def is null ? "top-right" : AnchorBox.Names[def.Anchor], 20)), J.Num(p, "dx", -100, 100, def?.Dx ?? 0), J.Num(p, "dy", -100, 100, def?.Dy ?? 0));
@@ -133,7 +136,7 @@ public sealed record ElementDoc(int Rev, int ParseFps, int RefW, int RefH, IRead
         var a = J.Obj(c, "at"); string img = J.Str(c, "image", "", 60001);
         if (img.Length > 60000 || !img.StartsWith("data:image/png;base64,", StringComparison.Ordinal)) img = "";
         var at = J.Num(a, "unit", 0) > 0 ? new CoverAt(J.Num(a, "x", 0, 1, 0), J.Num(a, "y", 0, 1, 0), J.Num(a, "unit", 0.0002, 0.05, 1.0 / 768), (int)Math.Round(J.Num(a, "split", 0, 120, 20)), J.Bool(a, "main", false)) : null;
-        return new CoverSpec(J.Bool(c, "bar", true), J.Bool(c, "number", true), J.Bool(c, "percent", true), J.Pick(c, "fill", ["game", "template", "image", "text"], "game"), img, J.Bool(c, "excludeCapture", true), (int)Math.Round(J.Num(c, "nx", -200, 200, 0)), (int)Math.Round(J.Num(c, "ny", -200, 200, 0)), at, J.Str(c, "template", "empty", 24));
+        return new CoverSpec(J.Bool(c, "bar", true), J.Bool(c, "number", true), J.Bool(c, "percent", true), J.Pick(c, "fill", ["template", "image", "text"], "template"), img, J.Bool(c, "excludeCapture", true), J.Num(c, "geo", 0) == 2 ? (int)Math.Round(J.Num(c, "nx", -200, 200, 0)) : 0, J.Num(c, "geo", 0) == 2 ? (int)Math.Round(J.Num(c, "ny", -200, 200, 0)) : 0, at, J.Str(c, "fill", "game", 12) == "game" ? "empty" : J.Str(c, "template", "empty", 24));
     }
     public static readonly string[] InfoRowNames = ["perhour", "gained", "levelups", "ttl", "left", "session", "map"];
 

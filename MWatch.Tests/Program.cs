@@ -224,10 +224,17 @@ using (var cov = JsonDocument.Parse(File.ReadAllText(Path.Combine(tdir, "cover-v
     Check(ElementDoc.Parse("""{"v":4,"elements":[{"id":"e","kind":"cover","cover":{"fill":"template","template":"leet"}}]}""")!.Elements[0].Cover is { Fill: "template", Template: "leet" }, "cover template parses");
 }
 
+{
+    var old = ElementDoc.Parse("""{"v":4,"elements":[{"id":"e","kind":"cover","cover":{"fill":"game","template":"leet","excludeCapture":false,"nx":11,"ny":-2}}]}""")!;
+    Check(old.Elements[0].Cover is { Fill: "template", Template: "empty", Nx: 0, Ny: 0 } && !old.ExcludeCapture, "cover: a document from before the exact position keeps its choices, not its nudge");
+    var cur = ElementDoc.Parse("""{"v":4,"excludeCapture":true,"elements":[{"id":"e","kind":"cover","cover":{"geo":2,"nx":3,"excludeCapture":false}}]}""")!;
+    Check(cur.Elements[0].Cover is { Nx: 3 } && cur.ExcludeCapture, "cover: current nudge and the overlay-wide capture choice");
+}
+
 MWatch.Tests.AuditTests.Run((ok, name, detail) => Check(ok, name, detail));
 {
-    var main = CoverGeometry.Rects(new CoverSpec(true, true, true, "game", "", true, 0, 0, new CoverAt(1025.0 / 1920, 1051.0 / 1080, 1.0 / 1080, 38, true)), 1920, 1080);
-    Check(Near(main[1].X, 1000) && Near(main[1].Y, 1062) && Near(main[1].W, 116) && Near(main[0].X + main[0].W, 1116), "cover: newer bottom bar");
+    var main = CoverGeometry.Rects(new CoverSpec(true, true, true, "template", "", true, 0, 0, new CoverAt(1025.0 / 1920, 1051.0 / 1080, 1.0 / 1080, 38, true)), 1920, 1080);
+    Check(Near(main[1].X, 1000) && Near(main[1].Y, 1062) && Near(main[1].W, 117) && Near(main[0].X + main[0].W, 1117), "cover: newer bottom bar");
 }
 {
     var mine = new Version(0, 0, 38, 0);

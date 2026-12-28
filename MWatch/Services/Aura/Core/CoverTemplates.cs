@@ -9,7 +9,7 @@ public static class CoverTemplates
     private const string Gauge = "/data/sprites/hud/gauge/", Mob = "/data/sprites/mobs/", Icon = "/data/icons/game/";
     public static readonly Dictionary<string, string> Assets = new()
     {
-        ["frame"] = Gauge + "frame-exp.png", ["fill"] = Gauge + "fill-exp.png", ["nums"] = "/data/sprites/hud/fonts/mainbar-exp.png",
+        ["frame"] = Gauge + "frame-exp.png", ["fill"] = Gauge + "fill-exp.png",
         ["snail"] = Mob + "3/stand/0.png", ["shock"] = Mob + "9/hit1/0.png", ["cap"] = Mob + "9/die1/2.png",
         ["golem"] = Mob + "48/stand/0.png",
         ["wraith"] = Mob + "32/stand/0.png",
@@ -28,16 +28,15 @@ public static class CoverTemplates
         ["mom"] = Mob + "700000/stand/0.png",
         ["blue"] = Mob + "14/stand/0.png",
     };
-    private static readonly string[] Panel = ["#545b62", "#50585e", "#4c545a", "#485157", "#454d53", "#414a4f", "#3f474d", "#3c454a", "#394247", "#363f45", "#343d43", "#323b40", "#31393e"];
-    private const string Trough = "#cccccc", Ink = "#ffffff", Edge = "#101010";
+    private const string Under = "#31393e", Trough = "#cccccc", Ink = "#ffffff", Edge = "#101010";
 
     private sealed record Sprite(string Key, int Sx, int Sy, int Sw, int Sh);
-    private sealed record Template(double Full = 0, bool Plain = false, string? Text = null, Sprite? Art = null, string? LineText = null, string? Nums = null);
+    private sealed record Template(double Full = 0, bool Plain = false, string? Text = null, Sprite? Art = null);
     private static readonly Dictionary<string, Template> All = new()
     {
         ["empty"] = new(), ["blank"] = new(Plain: true),
-        ["over-9000"] = new(Full: 1, Text: "OVER 9000!", LineText: "OVER 9000"),
-        ["leet"] = new(Full: 1, Nums: "1337[1337%]"),
+        ["over-9000"] = new(Full: 1, Text: "OVER 9000!"),
+        ["leet"] = new(Full: 1, Text: "1337%"),
         ["who-needs-exp"] = new(Text: "WHO NEEDS EXP?"), ["percent-percent"] = new(Text: "PERCENT PERCENT?"),
         ["one-more-mob"] = new(Full: 0.97, Text: "JUST ONE MORE MOB"),
         ["dont-look"] = new(Text: "DON'T LOOK!", Art: new("shock", 12, 17, 38, 14)),
@@ -50,7 +49,7 @@ public static class CoverTemplates
         ["six-seven"] = new(Text: "LVL 6... 7?", Art: new("slime", 3, 19, 30, 14)),
         ["scroll-boom"] = new(Text: "10%... BOOM", Art: new("scroll", 1, 3, 28, 14)),
         ["zakum-later"] = new(Text: "ZAKUM? LATER.", Art: new("zakum", 4, 11, 28, 14)),
-        ["sell-exp"] = new(Text: "S> EXP 1 MESO", LineText: "S> EXP"),
+        ["sell-exp"] = new(Text: "S> EXP 1 MESO"),
         ["stumped"] = new(Text: "EXP? STUMPED.", Art: new("stump", 16, 6, 28, 14)),
         ["stop-staring"] = new(Text: "STOP STARING", Art: new("eye", 18, 10, 30, 14)),
         ["saw-nothing"] = new(Text: "SAW NOTHING", Art: new("octo", 2, 20, 30, 14)),
@@ -60,8 +59,8 @@ public static class CoverTemplates
         ["go-to-bed"] = new(Text: "GO TO BED", Art: new("home", 3, 5, 26, 14)),
         ["dry-as-perion"] = new(Text: "DRY AS PERION"),
         ["mom-said-no"] = new(Text: "MOM SAID NO", Art: new("mom", 24, 53, 30, 14)),
-        ["ding-eta"] = new(Text: "DING ETA: 2031", LineText: "SOON"),
-        ["almost-there"] = new(Full: 0.99, Text: "99.99% SINCE MAY", LineText: "ANY DAY NOW"),
+        ["ding-eta"] = new(Text: "DING ETA: 2031"),
+        ["almost-there"] = new(Full: 0.99, Text: "99.99% SINCE MAY"),
         ["lock-in"] = new(Text: "LOCK IN.", Art: new("blue", 5, 20, 30, 14)),
     };
 
@@ -76,13 +75,6 @@ public static class CoverTemplates
         ('2', "eh1248v"), ('3', "u11e11u"), ('4', "26aiv22"), ('5', "vgu11he"), ('6', "68guhhe"), ('7', "v124888"), ('8', "ehhehhe"), ('%', "op248j3"), ('>', "8421248"), (':', "0440440"), (',', "0000048"), ('/', "11248gg"), ('-', "000v000"), ('+', "044v440"),
     }.ToDictionary(p => p.Item1, p => p.Item2.Where(c => c != ' ').Select(c => c <= '9' ? c - '0' : c - 'a' + 10).ToArray());
 
-    // the game's digits in mainbar-exp.png: (x in the atlas, width)
-    private static readonly Dictionary<char, (int X, int W)> Num = new()
-    {
-        ['0'] = (0, 7), ['1'] = (8, 4), ['2'] = (13, 7), ['3'] = (21, 7), ['4'] = (29, 7), ['5'] = (37, 7), ['6'] = (45, 7), ['7'] = (53, 7), ['8'] = (61, 7), ['9'] = (69, 7),
-        ['['] = (77, 7), [']'] = (85, 4), ['%'] = (98, 9),
-    };
-
     public static IEnumerable<string> Ids => All.Keys;
     public static int TextWidth(string s) => s.Sum(c => c == ' ' ? 3 : 6) - 1;
     private static int Round(double v) => (int)Math.Floor(v + 0.5);
@@ -96,7 +88,7 @@ public static class CoverTemplates
     }
 
     /// <summary>sizes: width and height of each picture that is loaded; a missing one is left out. Null for an unknown id.
-    /// The caller clips each step to the rect it was built for (Rect = index into rects).</summary>
+    /// Only the gauge is drawn on; the caller clips each step to the rect it was built for (Rect = index into rects).</summary>
     public static List<(int Rect, CoverOp Op)>? Build(string id, IReadOnlyList<CoverRect> rects, double u, IReadOnlyDictionary<string, (int W, int H)> sizes)
     {
         if (!All.TryGetValue(id, out var t)) return null;
@@ -104,8 +96,9 @@ public static class CoverTemplates
         for (int n = 0; n < rects.Count; n++)
         {
             var r = rects[n];
+            if (!r.Gauge) continue;
             int x0 = Round(r.X), y0 = Round(r.Y), rw = Round(r.X + r.W) - x0, rh = Round(r.Y + r.H) - y0;
-            int k = r.Gauge ? Scale(u, r.W, r.H) : Scale(u, double.PositiveInfinity, r.H * 16 / 11);
+            int k = Scale(u, r.W, r.H);
             int W = (int)Math.Ceiling((double)rw / k), H = (int)Math.Ceiling((double)rh / k), at = n;
             void Fill(string color, int x, int y, int w, int h) => ops.Add((at, new CoverOp(false, color, 0, 0, 0, 0, x0 + x * k, y0 + y * k, w * k, h * k)));
             void Blit(string key, int sx, int sy, int sw, int sh, int dx, int dy, int dw, int dh) => ops.Add((at, new CoverOp(true, key, sx, sy, sw, sh, x0 + dx * k, y0 + dy * k, dw * k, dh * k)));
@@ -121,28 +114,16 @@ public static class CoverTemplates
                     }
                 }
             }
-            if (!r.Gauge || t.Plain)
-            {
-                for (int i = 0; i < H; i++) Fill(Panel[Math.Min(Panel.Length - 1, i * 11 / H)], 0, i, W, 1);
-                if (r.Gauge) continue;
-                int y = Half(H - 7);
-                if (t.LineText is { } lt && TextWidth(lt) + 2 <= W) Letters(lt, Half(W - TextWidth(lt)), y);
-                if (t.Nums is { } nums && sizes.ContainsKey("nums") && nums.Sum(c => Num[c].W - 1) + 1 <= W)
-                {
-                    int x = 1;
-                    foreach (var c in nums) { var g = Num[c]; Blit("nums", g.X, 0, g.W, 9, x, y - 1, g.W, 9); x += g.W - 1; }
-                }
-                continue;
-            }
-            Fill(Trough, 0, 0, W, H);
+            if (t.Plain) { Fill(Under, 0, 0, W, H); continue; }
+            int top = Math.Max(0, Half(H - 16)), h = Math.Min(16, H);
+            Fill(Under, 0, 0, W, H);
+            Fill(Trough, 1, top + 1, W - 2, h - 2);
             if (sizes.TryGetValue("frame", out var f))
             {
-                int top = Math.Max(0, Half(H - 16)), h = Math.Min(16, H);
                 Blit("frame", 0, 0, 4, 16, 0, top, 4, h); Blit("frame", 4, 0, f.W - 8, 16, 4, top, W - 8, h); Blit("frame", f.W - 4, 0, 4, 16, W - 4, top, 4, h);
             }
             if (t.Full > 0 && sizes.TryGetValue("fill", out var fl))
             {
-                int top = Math.Max(0, Half(H - 16)), h = Math.Min(16, H);
                 Blit("fill", 0, 0, fl.W, fl.H, 1, top + 1, Round((W - 2) * t.Full), h - 2);
             }
             int tw = t.Text is null ? 0 : TextWidth(t.Text);
